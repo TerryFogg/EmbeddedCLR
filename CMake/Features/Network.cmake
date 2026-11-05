@@ -6,6 +6,7 @@
 list(APPEND Network_Sources
             ${CMAKE_SOURCE_DIR}/targets/common/NativeCalls_NativeSocket.cpp
             ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/NativeNetwork.cpp
+            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/NativeWiFi.cpp
 )
 
 list(APPEND Network_Includes

@@ -10,16 +10,26 @@
 //
 //-----------------------------------------------------------------------------
 
-#include "NativeNetwork.h"
+#include "NativeBluetooth.h"
 #include "NativeCalls.h"
+
+// Callback for Bluetooth events
+void Bluetooth_Discovery_Event(int index)
+{
+    uint8_t subCategory=0;
+    uint16_t data1 = index;
+    uint32_t data2=0;
+    PostManagedEvent(EVENT_BLUETOOTH, subCategory, data1, data2);
+}
 
 HRESULT Library_NativeCalls_NativeBluetooth::Enable___STATIC__BOOLEAN(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
-        stack.SetResult_Boolean(Bluetooth::Enable());
+        FAULT_ON_NULL(stack.This());
+        bool result = Bluetooth::Enable();
+        stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -27,19 +37,10 @@ HRESULT Library_NativeCalls_NativeBluetooth::Disable___STATIC__BOOLEAN(CLR_RT_St
 {
     NANOCLR_HEADER();
     {
-        stack.SetResult_Boolean(Bluetooth::Disable());
+        FAULT_ON_NULL(stack.This());
+        bool result = Bluetooth::Disable();
+        stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
-    NANOCLR_NOCLEANUP();
-}
-
-HRESULT Library_NativeCalls_NativeBluetooth::GetState___STATIC__BluetoothState(CLR_RT_StackFrame &stack)
-{
-    NANOCLR_HEADER();
-    {
-        stack.SetResult_I4((int32_t)Bluetooth::GetState());
-    }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -47,9 +48,10 @@ HRESULT Library_NativeCalls_NativeBluetooth::StartScan___STATIC__BOOLEAN(CLR_RT_
 {
     NANOCLR_HEADER();
     {
-        stack.SetResult_Boolean(Bluetooth::StartScan());
+        FAULT_ON_NULL(stack.This())
+        bool result = Bluetooth::StartScan();
+        stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -57,9 +59,10 @@ HRESULT Library_NativeCalls_NativeBluetooth::StopScan___STATIC__BOOLEAN(CLR_RT_S
 {
     NANOCLR_HEADER();
     {
-        stack.SetResult_Boolean(Bluetooth::StopScan());
+        FAULT_ON_NULL(stack.This())
+        bool result = Bluetooth::StopScan();
+        stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -67,89 +70,110 @@ HRESULT Library_NativeCalls_NativeBluetooth::DeviceCount___STATIC__I4(CLR_RT_Sta
 {
     NANOCLR_HEADER();
     {
-        stack.SetResult_I4(Bluetooth::GetDeviceCount());
+        FAULT_ON_NULL(stack.This())
+        int count = Bluetooth::DeviceCount();
+        stack.SetResult_I4(count);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeBluetooth::GetDeviceAddress___STATIC__STRING__I4(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeBluetooth::GetDeviceAddress___STATIC__I4__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         int32_t index = stack.Arg0().NumericByRef().s4;
-
-        LPCSTR address = Bluetooth::GetDeviceAddress(index);
-
+        const char *address = Bluetooth::GetDeviceAddress(index);
         NANOCLR_CHECK_HRESULT(
             CLR_RT_HeapBlock_String::CreateInstance(stack.PushValueAndClear(), (address != nullptr) ? address : ""));
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeBluetooth::GetDeviceName___STATIC__STRING__I4(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeBluetooth::GetDeviceName___STATIC__I4__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         int32_t index = stack.Arg0().NumericByRef().s4;
         LPCSTR name = Bluetooth::GetDeviceName(index);
-        NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_String::CreateInstance(stack.PushValueAndClear(), (name != nullptr) ? name : ""));
+        NANOCLR_CHECK_HRESULT(
+            CLR_RT_HeapBlock_String::CreateInstance(stack.PushValueAndClear(), (name != nullptr) ? name : ""));
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeBluetooth::Connect___STATIC__BOOLEAN__STRING__I4(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeBluetooth::GetDeviceRssi___STATIC__I4__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
-        LPCSTR address = stack.Arg0().RecoverString();
+        FAULT_ON_NULL(stack.This())
+        int32_t index = stack.Arg0().NumericByRef().s4;
+        int32_t rssi = Bluetooth::GetDeviceRssi(index);
+        stack.SetResult_I4(rssi);
+    }
+    NANOCLR_NOCLEANUP();
+}
+
+HRESULT Library_NativeCalls_NativeBluetooth::Connect___STATIC__I4__STRING__I4(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+    {
+        FAULT_ON_NULL(stack.This())
+        int32_t index = stack.Arg0().NumericByRef().s4;
         int32_t timeoutMs = stack.Arg1().NumericByRef().s4;
-        stack.SetResult_Boolean(Bluetooth::Connect(address, timeoutMs));
+        bool result = Bluetooth::Connect(index, timeoutMs);
+        stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeBluetooth::Disconnect___STATIC__BOOLEAN__STRING(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeBluetooth::Disconnect___STATIC__BOOLEAN__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
-        LPCSTR address = stack.Arg0().RecoverString();
-        stack.SetResult_Boolean(Bluetooth::Disconnect(address));
+        FAULT_ON_NULL(stack.This())
+        int32_t index = stack.Arg0().NumericByRef().s4;
+        stack.SetResult_Boolean(Bluetooth::Disconnect(index));
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeBluetooth::ReadCharacteristic___STATIC__I4__STRING__STRING__SZARRAY_U1(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeBluetooth::FindCharacteristic___STATIC__I4__I4__STRING(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
+    NANOCLR_NOCLEANUP();
+}
+
+HRESULT Library_NativeCalls_NativeBluetooth::Read___STATIC__I4__I4__SZARRAY_U1__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
-        LPCSTR deviceAddress = stack.Arg0().RecoverString();
-        LPCSTR characteristicUuid = stack.Arg1().RecoverString();
+        //     public static extern int Read(int characteristicHandle, byte[] buffer, int bufferLength);
+
+        FAULT_ON_NULL(stack.This());
+        CLR_INT32 characteristicHandle = stack.Arg0().NumericByRef().s4;
         CLR_RT_HeapBlock_Array *bufferArray = stack.Arg2().DereferenceArray();
-        if (bufferArray == nullptr)
-        {
-            stack.SetResult_I4(0);
-            NANOCLR_SET_AND_LEAVE(S_OK);
-        }
         uint8_t *buffer = (uint8_t *)bufferArray->GetFirstElement();
-        uint32_t length = bufferArray->m_numOfElements;
-        int32_t bytesRead = Bluetooth::ReadCharacteristic(deviceAddress, characteristicUuid, buffer, length);
+        CLR_INT32 bufferLength = stack.Arg1().NumericByRef().s4;
+
+     //   uint32_t bufferLengthByElements = bufferArray->m_numOfElements;
+
+        int32_t bytesRead = Bluetooth::Read(characteristicHandle, buffer, bufferLength);
         stack.SetResult_I4(bytesRead);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeBluetooth::WriteCharacteristic___STATIC__BOOLEAN__STRING__STRING__SZARRAY_U1(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeBluetooth::Write___STATIC__BOOLEAN__I4__SZARRAY_U1__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
-        LPCSTR deviceAddress = stack.Arg0().RecoverString();
-        LPCSTR characteristicUuid = stack.Arg1().RecoverString();
+        FAULT_ON_NULL(stack.This())
+        int32_t characteristicUuid = stack.Arg0().NumericByRef().s4;
         CLR_RT_HeapBlock_Array *bufferArray = stack.Arg2().DereferenceArray();
         if (bufferArray == nullptr)
         {
@@ -157,10 +181,45 @@ HRESULT Library_NativeCalls_NativeBluetooth::WriteCharacteristic___STATIC__BOOLE
             NANOCLR_SET_AND_LEAVE(S_OK);
         }
         uint8_t *buffer = (uint8_t *)bufferArray->GetFirstElement();
-        uint32_t length = bufferArray->m_numOfElements;
-        bool result = Bluetooth::WriteCharacteristic(deviceAddress, characteristicUuid, buffer, length);
+        int32_t length = bufferArray->m_numOfElements;
+        bool result = Bluetooth::Write( characteristicUuid, buffer, length);
         stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
+    NANOCLR_NOCLEANUP();
+}
+
+HRESULT Library_NativeCalls_NativeBluetooth::Subscribe___STATIC__BOOLEAN__I4(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
+    NANOCLR_NOCLEANUP();
+}
+
+HRESULT Library_NativeCalls_NativeBluetooth::Unsubscribe___STATIC__BOOLEAN__I4(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
+    NANOCLR_NOCLEANUP();
+}
+
+HRESULT Library_NativeCalls_NativeBluetooth::StartAdvertising___STATIC__BOOLEAN__STRING(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
+    NANOCLR_NOCLEANUP();
+}
+
+HRESULT Library_NativeCalls_NativeBluetooth::StopAdvertising___STATIC__BOOLEAN(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }

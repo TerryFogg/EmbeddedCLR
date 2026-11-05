@@ -1,7 +1,7 @@
 ﻿
 #include "NativeCalls.h"
 
-__nfweak  HRESULT Library_NativeCalls_NativeAdc::Read___STATIC__I4__I4(CLR_RT_StackFrame &stack)
+__nfweak HRESULT Library_NativeCalls_NativeAdc::Read___STATIC__I4__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
@@ -12,102 +12,159 @@ __nfweak  HRESULT Library_NativeCalls_NativeAdc::Read___STATIC__I4__I4(CLR_RT_St
 __nfweak  HRESULT Library_NativeCalls_NativeBluetooth::Enable___STATIC__BOOLEAN(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
+
 __nfweak  HRESULT Library_NativeCalls_NativeBluetooth::Disable___STATIC__BOOLEAN(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
-__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::GetState___STATIC__BluetoothState(CLR_RT_StackFrame &stack)
-{
-    NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
-    NANOCLR_NOCLEANUP();
-}
+
 __nfweak  HRESULT Library_NativeCalls_NativeBluetooth::StartScan___STATIC__BOOLEAN(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
+
 __nfweak  HRESULT Library_NativeCalls_NativeBluetooth::StopScan___STATIC__BOOLEAN(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
+
 __nfweak  HRESULT Library_NativeCalls_NativeBluetooth::DeviceCount___STATIC__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
-__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::GetDeviceAddress___STATIC__STRING__I4(CLR_RT_StackFrame &stack)
+
+__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::GetDeviceAddress___STATIC__I4__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
-__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::GetDeviceName___STATIC__STRING__I4(CLR_RT_StackFrame &stack)
+
+__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::GetDeviceName___STATIC__I4__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
-__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::Connect___STATIC__BOOLEAN__STRING__I4(CLR_RT_StackFrame &stack)
+
+__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::GetDeviceRssi___STATIC__I4__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
-__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::Disconnect___STATIC__BOOLEAN__STRING(CLR_RT_StackFrame &stack)
+
+__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::Connect___STATIC__I4__STRING__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
-__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::ReadCharacteristic___STATIC__I4__STRING__STRING__SZARRAY_U1(
+
+__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::Disconnect___STATIC__BOOLEAN__I4(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
+    NANOCLR_NOCLEANUP();
+}
+
+__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::FindCharacteristic___STATIC__I4__I4__STRING(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
+    NANOCLR_NOCLEANUP();
+}
+
+__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::Read___STATIC__I4__I4__SZARRAY_U1__I4(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
+    NANOCLR_NOCLEANUP();
+}
+
+__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::Write___STATIC__BOOLEAN__I4__SZARRAY_U1__I4(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
+    NANOCLR_NOCLEANUP();
+}
+
+__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::Subscribe___STATIC__BOOLEAN__I4(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
+    NANOCLR_NOCLEANUP();
+}
+
+__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::Unsubscribe___STATIC__BOOLEAN__I4(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
+    NANOCLR_NOCLEANUP();
+}
+
+__nfweak HRESULT Library_NativeCalls_NativeBluetooth::StartAdvertising___STATIC__BOOLEAN__STRING(
     CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
-__nfweak  HRESULT Library_NativeCalls_NativeBluetooth::WriteCharacteristic___STATIC__BOOLEAN__STRING__STRING__SZARRAY_U1(
-    CLR_RT_StackFrame &stack)
+
+__nfweak HRESULT Library_NativeCalls_NativeBluetooth::StopAdvertising___STATIC__BOOLEAN(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
-    {
-        NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-    }
+
+    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
+
     NANOCLR_NOCLEANUP();
 }
-__nfweak  HRESULT Library_NativeCalls_NativeDac::Write___STATIC__VOID__I4__I4(CLR_RT_StackFrame &stack)
+
+
+__nfweak HRESULT Library_NativeCalls_NativeDac::Write___STATIC__VOID__I4__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
@@ -450,7 +507,7 @@ __nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileWrite___STATIC__I4__I
     NANOCLR_NOCLEANUP();
 }
 
-__nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileSeek___STATIC__I4__I4__I4__EmbeddedCLRIOSeekOrigin(CLR_RT_StackFrame &stack)
+__nfweak HRESULT Library_NativeCalls_NativeFileSystem::Library_NativeCalls_NativeFileSystem::FileSeek___STATIC__I4__I4__I4__EmbeddedCLRIOFileSeekOrigin( CLR_RT_StackFrame &stack )
 {
     NANOCLR_HEADER();
     {
@@ -551,7 +608,7 @@ __nfweak HRESULT Library_NativeCalls_NativeFileSystem::DirectoryGetName___STATIC
     NANOCLR_NOCLEANUP();
 }
 
-__nfweak HRESULT Library_NativeCalls_NativeFileSystem::DriveTotalSize___STATIC__I8_STRING(CLR_RT_StackFrame &stack)
+__nfweak HRESULT Library_NativeCalls_NativeFileSystem::DriveTotalSize___STATIC__I8__STRING(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
@@ -560,7 +617,7 @@ __nfweak HRESULT Library_NativeCalls_NativeFileSystem::DriveTotalSize___STATIC__
     NANOCLR_NOCLEANUP();
 }
 
-__nfweak HRESULT Library_NativeCalls_NativeFileSystem::DriveFreeSpace___STATIC__I8_STRING(CLR_RT_StackFrame &stack)
+__nfweak HRESULT Library_NativeCalls_NativeFileSystem::DriveFreeSpace___STATIC__I8__STRING(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {

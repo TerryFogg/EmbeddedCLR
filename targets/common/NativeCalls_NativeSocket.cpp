@@ -9,11 +9,11 @@ HRESULT Library_NativeCalls_NativeSocket::Create___STATIC__I4__SocketProtocol(CL
 {
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 protocol = stack.Arg0().NumericByRef().s4;
         bool result = (NativeSockets::Create((SocketProtocol)protocol) > 0);
         stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -22,12 +22,12 @@ HRESULT Library_NativeCalls_NativeSocket::Bind___STATIC__BOOLEAN__I4__U2(
 {
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 socket = stack.Arg0().NumericByRef().s4;
         CLR_INT32 port = stack.Arg1().NumericByRef().s2;
         bool result = NativeSockets::Bind(socket, port);
         stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -40,6 +40,7 @@ HRESULT Library_NativeCalls_NativeSocket::Connect___STATIC__BOOLEAN__I4__STRING_
     // 3: timeoutMs (I4)
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 socket = stack.Arg0().NumericByRef().s4;
         const char *host = stack.Arg1().RecoverString();
         CLR_INT32 port = stack.Arg2().NumericByRef().s4;
@@ -47,7 +48,6 @@ HRESULT Library_NativeCalls_NativeSocket::Connect___STATIC__BOOLEAN__I4__STRING_
         bool result = NativeSockets::Connect(socket, host, (uint16_t)port, timeoutMs);
         stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -55,13 +55,13 @@ HRESULT Library_NativeCalls_NativeSocket::Listen___STATIC__BOOLEAN__I4__U2__I4(C
 {
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 socket = stack.Arg0().NumericByRef().s4;
         CLR_INT32 port = stack.Arg1().NumericByRef().s2;
         CLR_INT32 maxConnections = stack.Arg1().NumericByRef().s4;
         bool result = NativeSockets::Listen(socket,port,maxConnections);
         stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -73,12 +73,12 @@ HRESULT Library_NativeCalls_NativeSocket::Accept___STATIC__I4__I4__I4(
     // 1: timeoutMs (I4)
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 socket = stack.Arg0().NumericByRef().s4;
         CLR_INT32 timeoutMs = stack.Arg1().NumericByRef().s4;
         int32_t result = NativeSockets::Accept(socket, timeoutMs);
         stack.SetResult_I4(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -91,6 +91,7 @@ HRESULT Library_NativeCalls_NativeSocket::Send___STATIC__I4__I4__SZARRAY_U1__I4_
     // 3: length (I4)
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 socket = stack.Arg0().NumericByRef().s4;
         CLR_RT_HeapBlock_Array *pData = stack.Arg1().DereferenceArray();
         CLR_INT32 offset = stack.Arg2().NumericByRef().s4;
@@ -99,7 +100,6 @@ HRESULT Library_NativeCalls_NativeSocket::Send___STATIC__I4__I4__SZARRAY_U1__I4_
         int32_t result = NativeSockets::Send(socket, data, offset, length);
         stack.SetResult_I4(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -114,6 +114,7 @@ HRESULT Library_NativeCalls_NativeSocket::SendTo___STATIC__I4__I4__STRING__U2__S
     // 5: length (I4)
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 socket = stack.Arg0().NumericByRef().s4;
         const char *host = stack.Arg1().RecoverString();
         CLR_INT32 port = stack.Arg2().NumericByRef().s4;
@@ -124,7 +125,6 @@ HRESULT Library_NativeCalls_NativeSocket::SendTo___STATIC__I4__I4__STRING__U2__S
         int32_t result = NativeSockets::SendTo(socket, host, (uint16_t)port, data, offset, length);
         stack.SetResult_I4(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -139,6 +139,7 @@ HRESULT Library_NativeCalls_NativeSocket::Receive___STATIC__I4__I4__SZARRAY_U1__
 
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 socket = stack.Arg0().NumericByRef().s4;
         CLR_RT_HeapBlock_Array *pBuffer = stack.Arg1().DereferenceArray();
         CLR_INT32 offset = stack.Arg2().NumericByRef().s4;
@@ -148,7 +149,6 @@ HRESULT Library_NativeCalls_NativeSocket::Receive___STATIC__I4__I4__SZARRAY_U1__
         int32_t result = NativeSockets::Receive(socket, buffer, offset, length, timeoutMs);
         stack.SetResult_I4(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -165,6 +165,7 @@ HRESULT Library_NativeCalls_NativeSocket::ReceiveFrom___STATIC__I4__I4__SZARRAY_
 
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 socket = stack.Arg0().NumericByRef().s4;
         CLR_RT_HeapBlock_Array *pBuffer = stack.Arg1().DereferenceArray();
         CLR_INT32 offset = stack.Arg2().NumericByRef().s4;
@@ -179,7 +180,6 @@ HRESULT Library_NativeCalls_NativeSocket::ReceiveFrom___STATIC__I4__I4__SZARRAY_
             NativeSockets::ReceiveFrom(socket, buffer, offset, length, timeoutMs, remoteAddress, remotePort);
         stack.SetResult_I4(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -188,11 +188,11 @@ HRESULT Library_NativeCalls_NativeSocket::IsConnected___STATIC__BOOLEAN__I4(
 {
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 socket = stack.Arg0().NumericByRef().s4;
         bool result = NativeSockets::IsConnected(socket);
         stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -201,10 +201,10 @@ HRESULT Library_NativeCalls_NativeSocket::Close___STATIC__BOOLEAN__I4(
 {
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         CLR_INT32 socket = stack.Arg0().NumericByRef().s4;
         bool result = NativeSockets::Close(socket);
         stack.SetResult_Boolean(result);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }

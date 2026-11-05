@@ -15,7 +15,6 @@ HRESULT Library_NativeCalls_NativeDac::Write___STATIC__VOID__I4__I4(CLR_RT_Stack
         CLR_INT32 dacValue = stack.Arg1().NumericByRef().s4;
         DacIO().Write((PinNameValue)pinNumber, dacValue);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 

@@ -6,7 +6,7 @@
 
 list(APPEND Bluetooth_Sources
             ${CMAKE_SOURCE_DIR}/targets/common/NativeCalls_NativeBluetooth.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/NativeNetwork.cpp
+            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/NativeBluetooth.cpp
 )
 
 list(APPEND Bluetooth_Includes

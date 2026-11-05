@@ -17,6 +17,7 @@ HRESULT Library_NativeCalls_NativeDns::ResolveHost___STATIC__I4__STRING(CLR_RT_S
 {
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         const char *host = stack.Arg0().RecoverString();
         CLR_RT_HeapBlock_Array *pAddress = stack.Arg1().DereferenceArray();
         FAULT_ON_NULL_ARG(pAddress);
@@ -24,6 +25,5 @@ HRESULT Library_NativeCalls_NativeDns::ResolveHost___STATIC__I4__STRING(CLR_RT_S
         NativeSockets::ResolveHost(host, &address);
         stack.SetResult_Boolean(address);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }

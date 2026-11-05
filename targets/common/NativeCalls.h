@@ -20,10 +20,12 @@
 
 typedef enum __nfpack BluetoothState
 {
-    BluetoothState_Disabled = 0,
-    BluetoothState_Enabled = 1,
-    BluetoothState_Scanning = 2,
-    BluetoothState_Connected = 3,
+    BluetoothState_Starting = 0,
+    BluetoothState_Disabled = 1,
+    BluetoothState_Enabled = 2,
+    BluetoothState_Ready = 3,
+    BluetoothState_Scanning = 4,
+    BluetoothState_Connected = 5,
 } BluetoothState;
 
 typedef enum __nfpack BusSpeed
@@ -32,6 +34,40 @@ typedef enum __nfpack BusSpeed
     BusSpeed_Fast = 1,
     BusSpeed_FastPlus = 2,
 } BusSpeed;
+
+typedef enum __nfpack FileAccess
+{
+    FileAccess_Read = 0,
+    FileAccess_Write = 1,
+    FileAccess_ReadWrite = 2,
+} FileAccess;
+
+typedef enum __nfpack FileAttributes
+{
+    FileAttributes_None = 0,
+    FileAttributes_ReadOnly = 1,
+    FileAttributes_Hidden = 2,
+    FileAttributes_System = 4,
+    FileAttributes_Directory = 16,
+    FileAttributes_Archive = 32,
+} FileAttributes;
+
+typedef enum __nfpack FileMode
+{
+    FileMode_CreateNew = 0,
+    FileMode_Create = 1,
+    FileMode_Open = 2,
+    FileMode_OpenOrCreate = 3,
+    FileMode_Truncate = 4,
+    FileMode_Append = 5,
+} FileMode;
+
+typedef enum __nfpack FileSeekOrigin
+{
+    FileSeekOrigin_Begin = 0,
+    FileSeekOrigin_Current = 1,
+    FileSeekOrigin_End = 2,
+} FileSeekOrigin;
 
 typedef enum __nfpack GpioBias
 {
@@ -146,16 +182,21 @@ struct Library_NativeCalls_NativeBluetooth
 {
     NANOCLR_NATIVE_DECLARE(Enable___STATIC__BOOLEAN);
     NANOCLR_NATIVE_DECLARE(Disable___STATIC__BOOLEAN);
-    NANOCLR_NATIVE_DECLARE(GetState___STATIC__BluetoothState);
     NANOCLR_NATIVE_DECLARE(StartScan___STATIC__BOOLEAN);
     NANOCLR_NATIVE_DECLARE(StopScan___STATIC__BOOLEAN);
     NANOCLR_NATIVE_DECLARE(DeviceCount___STATIC__I4);
-    NANOCLR_NATIVE_DECLARE(GetDeviceAddress___STATIC__STRING__I4);
-    NANOCLR_NATIVE_DECLARE(GetDeviceName___STATIC__STRING__I4);
-    NANOCLR_NATIVE_DECLARE(Connect___STATIC__BOOLEAN__STRING__I4);
-    NANOCLR_NATIVE_DECLARE(Disconnect___STATIC__BOOLEAN__STRING);
-    NANOCLR_NATIVE_DECLARE(ReadCharacteristic___STATIC__I4__STRING__STRING__SZARRAY_U1);
-    NANOCLR_NATIVE_DECLARE(WriteCharacteristic___STATIC__BOOLEAN__STRING__STRING__SZARRAY_U1);
+    NANOCLR_NATIVE_DECLARE(GetDeviceAddress___STATIC__I4__I4);
+    NANOCLR_NATIVE_DECLARE(GetDeviceName___STATIC__I4__I4);
+    NANOCLR_NATIVE_DECLARE(GetDeviceRssi___STATIC__I4__I4);
+    NANOCLR_NATIVE_DECLARE(Connect___STATIC__I4__STRING__I4);
+    NANOCLR_NATIVE_DECLARE(Disconnect___STATIC__BOOLEAN__I4);
+    NANOCLR_NATIVE_DECLARE(FindCharacteristic___STATIC__I4__I4__STRING);
+    NANOCLR_NATIVE_DECLARE(Read___STATIC__I4__I4__SZARRAY_U1__I4);
+    NANOCLR_NATIVE_DECLARE(Write___STATIC__BOOLEAN__I4__SZARRAY_U1__I4);
+    NANOCLR_NATIVE_DECLARE(Subscribe___STATIC__BOOLEAN__I4);
+    NANOCLR_NATIVE_DECLARE(Unsubscribe___STATIC__BOOLEAN__I4);
+    NANOCLR_NATIVE_DECLARE(StartAdvertising___STATIC__BOOLEAN__STRING);
+    NANOCLR_NATIVE_DECLARE(StopAdvertising___STATIC__BOOLEAN);
 
     //--//
 };
@@ -170,6 +211,41 @@ struct Library_NativeCalls_NativeDac
 struct Library_NativeCalls_NativeDns
 {
     NANOCLR_NATIVE_DECLARE(ResolveHost___STATIC__I4__STRING);
+
+    //--//
+};
+
+struct Library_NativeCalls_NativeFileSystem
+{
+    NANOCLR_NATIVE_DECLARE(FileOpen___STATIC__I4__STRING__EmbeddedCLRIOFileMode__EmbeddedCLRIOFileAccess);
+    NANOCLR_NATIVE_DECLARE(FileClose___STATIC__BOOLEAN__I4);
+    NANOCLR_NATIVE_DECLARE(FileFlush___STATIC__BOOLEAN__I4);
+    NANOCLR_NATIVE_DECLARE(FileCreate___STATIC__BOOLEAN__STRING);
+    NANOCLR_NATIVE_DECLARE(FileDelete___STATIC__BOOLEAN__STRING);
+    NANOCLR_NATIVE_DECLARE(FileExists___STATIC__BOOLEAN__STRING);
+    NANOCLR_NATIVE_DECLARE(FileCount___STATIC__I4__STRING);
+    NANOCLR_NATIVE_DECLARE(FileMove___STATIC__BOOLEAN__STRING__STRING);
+    NANOCLR_NATIVE_DECLARE(FileRename___STATIC__BOOLEAN__STRING__STRING);
+    NANOCLR_NATIVE_DECLARE(FileCopy___STATIC__BOOLEAN__STRING__STRING__BOOLEAN);
+    NANOCLR_NATIVE_DECLARE(FileSetLength___STATIC__BOOLEAN__I4__I4);
+    NANOCLR_NATIVE_DECLARE(FileGetLength___STATIC__I4__I4);
+    NANOCLR_NATIVE_DECLARE(FileGetLength___STATIC__I4__STRING);
+    NANOCLR_NATIVE_DECLARE(FileGetPosition___STATIC__I4__I4);
+    NANOCLR_NATIVE_DECLARE(FileRead___STATIC__I4__I4__SZARRAY_U1__I4__I4);
+    NANOCLR_NATIVE_DECLARE(FileWrite___STATIC__I4__I4__SZARRAY_U1__I4__I4);
+    NANOCLR_NATIVE_DECLARE(FileSeek___STATIC__I4__I4__I4__EmbeddedCLRIOFileSeekOrigin);
+    NANOCLR_NATIVE_DECLARE(FileGetLastWriteTime___STATIC__I8__STRING);
+    NANOCLR_NATIVE_DECLARE(FileGetAttributes___STATIC__I4__STRING);
+    NANOCLR_NATIVE_DECLARE(FileSetAttributes___STATIC__BOOLEAN__STRING__I4);
+    NANOCLR_NATIVE_DECLARE(DirectoryCreate___STATIC__BOOLEAN__STRING);
+    NANOCLR_NATIVE_DECLARE(DirectoryDelete___STATIC__BOOLEAN__STRING__BOOLEAN);
+    NANOCLR_NATIVE_DECLARE(DirectoryExists___STATIC__BOOLEAN__STRING);
+    NANOCLR_NATIVE_DECLARE(DirectoryMove___STATIC__BOOLEAN__STRING__STRING);
+    NANOCLR_NATIVE_DECLARE(DirectoryGetFileName___STATIC__STRING__STRING__I4);
+    NANOCLR_NATIVE_DECLARE(DirectoryCount___STATIC__I4__STRING);
+    NANOCLR_NATIVE_DECLARE(DirectoryGetName___STATIC__STRING__STRING__I4);
+    NANOCLR_NATIVE_DECLARE(DriveTotalSize___STATIC__I8__STRING);
+    NANOCLR_NATIVE_DECLARE(DriveFreeSpace___STATIC__I8__STRING);
 
     //--//
 };
@@ -224,41 +300,6 @@ struct Library_NativeCalls_NativeSocket
     NANOCLR_NATIVE_DECLARE(ReceiveFrom___STATIC__I4__I4__SZARRAY_U1__I4__I4__I4__SZARRAY_U1__SZARRAY_U1);
     NANOCLR_NATIVE_DECLARE(IsConnected___STATIC__BOOLEAN__I4);
     NANOCLR_NATIVE_DECLARE(Close___STATIC__BOOLEAN__I4);
-
-    //--//
-};
-
-struct Library_NativeCalls_NativeFileSystem
-{
-    NANOCLR_NATIVE_DECLARE(FileOpen___STATIC__I4__STRING__EmbeddedCLRIOFileMode__EmbeddedCLRIOFileAccess);
-    NANOCLR_NATIVE_DECLARE(FileClose___STATIC__BOOLEAN__I4);
-    NANOCLR_NATIVE_DECLARE(FileFlush___STATIC__BOOLEAN__I4);
-    NANOCLR_NATIVE_DECLARE(FileCreate___STATIC__BOOLEAN__STRING);
-    NANOCLR_NATIVE_DECLARE(FileDelete___STATIC__BOOLEAN__STRING);
-    NANOCLR_NATIVE_DECLARE(FileExists___STATIC__BOOLEAN__STRING);
-    NANOCLR_NATIVE_DECLARE(FileCount___STATIC__I4__STRING);
-    NANOCLR_NATIVE_DECLARE(FileMove___STATIC__BOOLEAN__STRING__STRING);
-    NANOCLR_NATIVE_DECLARE(FileRename___STATIC__BOOLEAN__STRING__STRING);
-    NANOCLR_NATIVE_DECLARE(FileCopy___STATIC__BOOLEAN__STRING__STRING__BOOLEAN);
-    NANOCLR_NATIVE_DECLARE(FileSetLength___STATIC__BOOLEAN__I4__I4);
-    NANOCLR_NATIVE_DECLARE(FileGetLength___STATIC__I4__I4);
-    NANOCLR_NATIVE_DECLARE(FileGetLength___STATIC__I4__STRING);
-    NANOCLR_NATIVE_DECLARE(FileGetPosition___STATIC__I4__I4);
-    NANOCLR_NATIVE_DECLARE(FileRead___STATIC__I4__I4__SZARRAY_U1__I4__I4);
-    NANOCLR_NATIVE_DECLARE(FileWrite___STATIC__I4__I4__SZARRAY_U1__I4__I4);
-    NANOCLR_NATIVE_DECLARE(FileSeek___STATIC__I4__I4__I4__EmbeddedCLRIOSeekOrigin);
-    NANOCLR_NATIVE_DECLARE(FileGetLastWriteTime___STATIC__I8__STRING);
-    NANOCLR_NATIVE_DECLARE(FileGetAttributes___STATIC__I4__STRING);
-    NANOCLR_NATIVE_DECLARE(FileSetAttributes___STATIC__BOOLEAN__STRING__I4);
-    NANOCLR_NATIVE_DECLARE(DirectoryCreate___STATIC__BOOLEAN__STRING);
-    NANOCLR_NATIVE_DECLARE(DirectoryDelete___STATIC__BOOLEAN__STRING__BOOLEAN);
-    NANOCLR_NATIVE_DECLARE(DirectoryExists___STATIC__BOOLEAN__STRING);
-    NANOCLR_NATIVE_DECLARE(DirectoryMove___STATIC__BOOLEAN__STRING__STRING);
-    NANOCLR_NATIVE_DECLARE(DirectoryGetFileName___STATIC__STRING__STRING__I4);
-    NANOCLR_NATIVE_DECLARE(DirectoryCount___STATIC__I4__STRING);
-    NANOCLR_NATIVE_DECLARE(DirectoryGetName___STATIC__STRING__STRING__I4);
-    NANOCLR_NATIVE_DECLARE(DriveTotalSize___STATIC__I8_STRING);
-    NANOCLR_NATIVE_DECLARE(DriveFreeSpace___STATIC__I8_STRING);
 
     //--//
 };

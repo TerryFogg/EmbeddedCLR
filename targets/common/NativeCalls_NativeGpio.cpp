@@ -24,7 +24,6 @@ HRESULT Library_NativeCalls_NativeGpio::ConfigurePin___STATIC__VOID__I4__GpioPin
         GpioBias gpioBias = (GpioBias)stack.Arg2().NumericByRef().s4;
         GpioIO::InitializePin((PinNameValue)pinNumber, pinMode, gpioBias);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -37,7 +36,6 @@ HRESULT Library_NativeCalls_NativeGpio::Read___STATIC__GpioPinLevel__I4(CLR_RT_S
         GpioPinLevel value = GpioIO::ReadLevel((PinNameValue)pinNumber);
         stack.SetResult_I4(value);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -50,7 +48,6 @@ HRESULT Library_NativeCalls_NativeGpio::Write___STATIC__VOID__I4__GpioPinLevel(C
         GpioPinLevel level = (GpioPinLevel)stack.Arg1().NumericByRef().s4;
         GpioIO::SetLevel((PinNameValue)pinNumber, level);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -63,7 +60,6 @@ HRESULT Library_NativeCalls_NativeGpio::AddInterrupt___STATIC__VOID__I4__GpioInt
         GpioInterruptMode interruptMode = (GpioInterruptMode)stack.Arg1().NumericByRef().s4;
         GpioIO::AddInterrupt((PinNameValue)pinNumber, interruptMode);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -75,7 +71,6 @@ HRESULT Library_NativeCalls_NativeGpio::EnableInterrupt___STATIC__VOID__I4(CLR_R
         CLR_INT32 pinNumber = stack.Arg0().NumericByRef().s4;
         GpioIO::EnableInterrupt((PinNameValue)pinNumber);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -87,7 +82,6 @@ HRESULT Library_NativeCalls_NativeGpio::DisableInterrupt___STATIC__VOID__I4(CLR_
         CLR_INT32 pinNumber = stack.Arg0().NumericByRef().s4;
         GpioIO::DisableInterrupt((PinNameValue)pinNumber);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }
 
@@ -99,6 +93,5 @@ HRESULT Library_NativeCalls_NativeGpio::RemoveInterrupt___STATIC__VOID__I4(CLR_R
         CLR_INT32 pinNumber = stack.Arg0().NumericByRef().s4;
         GpioIO::RemoveInterrupt((PinNameValue)pinNumber);
     }
-    NANOCLR_SET_AND_LEAVE(S_OK);
     NANOCLR_NOCLEANUP();
 }

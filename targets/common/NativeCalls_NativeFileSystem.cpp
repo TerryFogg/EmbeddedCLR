@@ -7,6 +7,7 @@ HRESULT Library_NativeCalls_NativeFileSystem::
 {
     NANOCLR_HEADER();
     {
+        FAULT_ON_NULL(stack.This())
         const char *path = stack.Arg0().RecoverString();
         int mode = stack.Arg1().NumericByRef().s4;
         int access = stack.Arg2().NumericByRef().s4;
@@ -227,8 +228,7 @@ HRESULT Library_NativeCalls_NativeFileSystem::FileWrite___STATIC__I4__I4__SZARRA
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeFileSystem::FileSeek___STATIC__I4__I4__I4__EmbeddedCLRIOSeekOrigin(
-    CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeFileSystem::FileSeek___STATIC__I4__I4__I4__EmbeddedCLRIOFileSeekOrigin(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
@@ -361,7 +361,7 @@ HRESULT Library_NativeCalls_NativeFileSystem::DirectoryCount___STATIC__I4__STRIN
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeFileSystem::DriveTotalSize___STATIC__I8_STRING(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeFileSystem::DriveTotalSize___STATIC__I8__STRING(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
@@ -373,7 +373,7 @@ HRESULT Library_NativeCalls_NativeFileSystem::DriveTotalSize___STATIC__I8_STRING
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeFileSystem::DriveFreeSpace___STATIC__I8_STRING(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeFileSystem::DriveFreeSpace___STATIC__I8__STRING(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {

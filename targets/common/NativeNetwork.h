@@ -32,9 +32,6 @@ class WiFi
     static bool GetRSSI();
 };
 
-#pragma once
-
-#include <stdint.h>
 
 class NativeSockets
 {
@@ -42,6 +39,7 @@ class NativeSockets
     static void SetReceiveTimeout(int32_t socket, int32_t timeoutMs);
     static void SetSendTimeout(int32_t socket, int32_t timeoutMs);
     static bool IsValidSocket(int32_t socket);
+
   public:
     static bool ResolveHost(const char *host, uint32_t *address);
     static int32_t Create(SocketProtocol protocol);
@@ -71,29 +69,3 @@ class NativeSockets
         uint8_t *remotePort);
 };
 
-class Bluetooth
-{
-  private:
-  public:
-    static bool Enable();
-    static bool Disable();
-    static int32_t GetState();
-    static bool StartScan();
-    static bool StopScan();
-    static int32_t DeviceCount();
-    static const char *GetDeviceAddress(int32_t index);
-    static const char *GetDeviceName(int32_t index);
-    static int GetDeviceCount();
-    static bool Connect(const char *address, int32_t timeoutMs);
-    static bool Disconnect(const char *address);
-    static int32_t ReadCharacteristic(
-        const char *address,
-        const char *characteristicUuid,
-        uint8_t *buffer,
-        int32_t bufferLength);
-    static bool WriteCharacteristic(
-        const char *address,
-        const char *characteristicUuid,
-        const uint8_t *data,
-        int32_t length);
-};

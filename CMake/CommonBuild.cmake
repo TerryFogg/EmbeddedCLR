@@ -3,6 +3,8 @@
 # See LICENSE file in the project root for full license information.
 #
 
+
+
 target_compile_options( nanoCLR.elf PUBLIC
                         -Wall
                         -Wextra
@@ -39,16 +41,17 @@ target_compile_options(nanoCLR.elf PUBLIC
 )
 
 target_compile_definitions( nanoCLR.elf PUBLIC
-                            ESP_PLATFORM   # Important used by ESP-IDF
                             F_GETPATH=20
                             I_AM_NANOCLR
-                            PLATFORM_ESP32    # Something strange again
-#                            TARGET=esp32p4
                             TRACE_MASK=0
                             USE_FPU=TRUE
                             CONFIG_RTOS=1     #Strange define for the check of an include file
                             CONFIG_LIBC_NEWLIB
 )
+
+# This build does not support a nanbooter, code starts in the CLR
+    target_compile_definitions(nanoCLR.elf PUBLIC -DTARGET_HAS_NANOBOOTER=FALSE)
+
 
 # Defines used in the c/c++ code in rare situations to debug and profile
 if(NANOCLR_APPDOMAINS)

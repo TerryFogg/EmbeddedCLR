@@ -83,7 +83,53 @@
                 "TOUCH_INTERFACE_CONTROLLER": "GT911.cpp"
             }
         },
+        {
+            "name": "RASPBERRY_PI_PICO_PIMORONI_PLUS",
+            "inherits": [
+                "general-preset"
+            ],
+            "hidden": true,
+            "environment": {
+                "PATH": "$penv{PATH};C:/nftools/picotool/build;C:/nftools/pico-sdk/tools"
+            },
+            "cacheVariables": {
+                "TARGET_NAME": "Pimoroni Pico2W",
+                "TARGET_FAMILY": "RP2XXX",
+                "TARGET_BOARD": "RP2350",
+                "TARGET_SERIES": "RP2350",
+                "VENDOR": "RaspberryPi",
+                "FLASH_ERASE_SIZE": "64",
+                "FLASH_SIZE": "16",
+                "PICO_FLASH_SIZE_BYTES": "16777216",
+                "PICO_PLATFORM": "rp2350-arm-s",
+                "PICO_SDK_PATH": "C:/nftools/pico-sdk",
+                "PICO_SDK_VERSION": "2.31",
+                "PICOTOOL_EXECUTABLE": "C:/nftools/picotool/build/picotool.exe",
+                "PICO_NO_PICOTOOL": true,
+                "PSRAM": true,
 
+                "PICO_TOOLCHAIN_PATH": "C:/nftools/arm-eabi/15.2.rel",
+                "PICOTOOL_FETCH_FROM_GIT_PATH": "C:/nftools/arm-eabi/15.2.rel",
+                "FREERTOS_KERNEL_PATH": "C:/nftools/FreeRTOS-Kernel",
+                "FREERTOS_SMP_COMMUNITY_PORT": "C:/nftools/FreeRTOS-Kernel/portable/ThirdParty/Community-Supported-Ports",
+
+                "NF_INTEROP_ASSEMBLIES": null,
+                "BUILD_VERSION": "0.9.99.999",
+                "BUILD_VERBOSE": "OFF",
+                "CORE_FEATURES": "Collections=ON;ConfigBlock=OFF;Cryptography=OFF;Hashing=ON;Mathematics=ON;Reflection=ON;ResourceManager=ON;RuntimeSerialization=ON;Text=ON;WireProtocol=ON",
+                "NETWORK_FEATURES": "Network=OFF;WiFi=ON;Bluetooth=OFF;Ethernet=OFF;SNTP=OFF",
+                "IO_FEATURES": "CAN=OFF;FileSystem=OFF;Graphics=OFF;InterSound=OFF;OneWire=OFF;SerialPorts=OFF;UsbHost=OFF;UsbStream=OFF",
+                "FEATURE_DEFINES": "ConfigBlock=OFF;GraphicsTouch=OFF",
+                "ADVANCED_DEBUGGING": "Trace=OFF",
+                "NF_SECURITY_MBEDTLS": true,
+                "CMAKE_EXPORT_COMPILE_COMMANDS": true,
+                "NF_TRACE_TO_STDIO": false,
+
+                "DISPLAY_DRIVER": "DisplayDriver-ER-TFTM028-4.cpp",
+                "DISPLAY_INTERFACE": "DisplayInterface_spi_pico.cpp",
+                "TOUCH_INTERFACE_CONTROLLER": "FT6X06.cpp"
+            }
+        },
         // Build Presets for ESP32_P4_WIFI6
         {
             "name": "ESP32_P4_WIFI6_DEBUG",
@@ -98,6 +144,13 @@
                 "ESP32_P4_WIFI6",
                 "release"
             ]
+        },
+        {
+            "name": "RASPBERRY_PI_PICO_PIMORONI_PLUS_DEBUG",
+            "inherits": [
+                "RASPBERRY_PI_PICO_PIMORONI_PLUS",
+                "debug"
+            ]
         }
     ],
     "buildPresets": [
@@ -108,6 +161,10 @@
         {
             "name": "build_ESP32_P4_WIFI6_release",
             "configurePreset": "ESP32_P4_WIFI6_RELEASE"
+        },
+        {
+            "name": "build_PIMORONI_PLUS_DEBUG",
+            "configurePreset": "RASPBERRY_PI_PICO_PIMORONI_PLUS_DEBUG"
         }
     ]
 }

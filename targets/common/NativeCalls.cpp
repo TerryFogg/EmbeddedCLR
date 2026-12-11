@@ -34,13 +34,13 @@ static const CLR_RT_MethodHandler method_lookup[] =
     Library_NativeCalls_NativeFileSystem::FileMove___STATIC__BOOLEAN__STRING__STRING,
     Library_NativeCalls_NativeFileSystem::FileRename___STATIC__BOOLEAN__STRING__STRING,
     Library_NativeCalls_NativeFileSystem::FileCopy___STATIC__BOOLEAN__STRING__STRING__BOOLEAN,
-    Library_NativeCalls_NativeFileSystem::FileSetLength___STATIC__BOOLEAN__I4__I4,
-    Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I4__I4,
-    Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I4__STRING,
-    Library_NativeCalls_NativeFileSystem::FileGetPosition___STATIC__I4__I4,
+    Library_NativeCalls_NativeFileSystem::FileSetLength___STATIC__BOOLEAN__I4__I8,
+    Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I8__I4,
+    Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I8__STRING,
+    Library_NativeCalls_NativeFileSystem::FileGetPosition___STATIC__I8__I4,
     Library_NativeCalls_NativeFileSystem::FileRead___STATIC__I4__I4__SZARRAY_U1__I4__I4,
     Library_NativeCalls_NativeFileSystem::FileWrite___STATIC__I4__I4__SZARRAY_U1__I4__I4,
-    Library_NativeCalls_NativeFileSystem::FileSeek___STATIC__I4__I4__I4__EmbeddedCLRIOFileSeekOrigin,
+    Library_NativeCalls_NativeFileSystem::FileSeek___STATIC__I4__I4__I8__EmbeddedCLRIOFileSeekOrigin,
     Library_NativeCalls_NativeFileSystem::FileGetLastWriteTime___STATIC__I8__STRING,
     Library_NativeCalls_NativeFileSystem::FileGetAttributes___STATIC__I4__STRING,
     Library_NativeCalls_NativeFileSystem::FileSetAttributes___STATIC__BOOLEAN__STRING__I4,
@@ -98,10 +98,9 @@ static const CLR_RT_MethodHandler method_lookup[] =
 const CLR_RT_NativeAssemblyData g_CLR_AssemblyNative_NativeCalls =
 {
     "NativeCalls",
-    0x55FDF1E4,
+    0x825B8BFC,
     method_lookup,
-    { 100, 1, 0, 6 }
+    { 1, 0, 0, 0 }
 };
-
 
 // clang-format on

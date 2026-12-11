@@ -460,7 +460,7 @@ __nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileCopy___STATIC__BOOLEA
     NANOCLR_NOCLEANUP();
 }
 
-__nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileSetLength___STATIC__BOOLEAN__I4__I4(CLR_RT_StackFrame &stack)
+__nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileSetLength___STATIC__BOOLEAN__I4__I8(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
@@ -469,7 +469,7 @@ __nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileSetLength___STATIC__B
     NANOCLR_NOCLEANUP();
 }
 
-__nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I4__I4(CLR_RT_StackFrame &stack)
+__nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I8__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
@@ -478,7 +478,7 @@ __nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I
     NANOCLR_NOCLEANUP();
 }
 
-__nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileGetPosition___STATIC__I4__I4(CLR_RT_StackFrame &stack)
+__nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileGetPosition___STATIC__I8__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
@@ -507,7 +507,7 @@ __nfweak HRESULT Library_NativeCalls_NativeFileSystem::FileWrite___STATIC__I4__I
     NANOCLR_NOCLEANUP();
 }
 
-__nfweak HRESULT Library_NativeCalls_NativeFileSystem::Library_NativeCalls_NativeFileSystem::FileSeek___STATIC__I4__I4__I4__EmbeddedCLRIOFileSeekOrigin( CLR_RT_StackFrame &stack )
+__nfweak HRESULT Library_NativeCalls_NativeFileSystem::Library_NativeCalls_NativeFileSystem::FileSeek___STATIC__I4__I4__I8__EmbeddedCLRIOFileSeekOrigin( CLR_RT_StackFrame &stack )
 {
     NANOCLR_HEADER();
     {

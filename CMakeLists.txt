@@ -5,11 +5,25 @@
 cmake_minimum_required(VERSION 3.30)
 string(TIMESTAMP BUILD_TIMESTAMP UTC)
 
-project(nanoFramework VERSION ${BUILD_VERSION} LANGUAGES C CXX ASM)
-add_executable(nanoCLR.elf 
-               ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/app_main.c
-               ${CMAKE_SOURCE_DIR}/targets/common/CLR_RT_InteropAssembliesTable.cpp
- )
+# The project command must come later for the RP2XXX series build system
+if( NOT ${TARGET_FAMILY} STREQUAL "RP2XXX")
+  project(nanoFramework VERSION ${BUILD_VERSION} LANGUAGES C CXX ASM)
+endif()
+
+
+if(TARGET_FAMILY STREQUAL "Esp32")
+    set(ENTRY_SOURCE
+        ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/app_main.c)
+else()
+    set(ENTRY_SOURCE
+        ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/main.c)
+endif()
+
+add_executable(nanoCLR.elf
+    ${ENTRY_SOURCE}
+    ${CMAKE_SOURCE_DIR}/targets/common/CLR_RT_InteropAssembliesTable.cpp
+)
+
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/CMake" "${CMAKE_SOURCE_DIR}/CMake/Features" "${CMAKE_SOURCE_DIR}/CMake/CoreOptions")
 include(Common)

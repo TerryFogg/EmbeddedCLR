@@ -15,6 +15,7 @@
 #include "driver/uart.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_err.h"
+#include "esp_system.h"
 #include "hal/uart_types.h"
 #include "nanoHAL_v2.h"
 
@@ -30,6 +31,8 @@ extern DisplayInterface g_DisplayInterface;
 extern DisplayDriver g_DisplayDriver;
 extern TouchPanel g_TouchPanel;
 extern TouchDevice g_TouchDevice;
+
+
 
 uint32_t GetConfiguredIPAddress();
 
@@ -77,7 +80,8 @@ void InitializeGpio()
 
 bool WaitForDebug()
 {
-    return !GpioIO::ReadLevel(PinNameValue::GPIO35);
+    // ESP-IDF retains the panic reset reason across the reboot caused by the panic handler.
+    return (esp_reset_reason() == ESP_RST_PANIC) || !GpioIO::ReadLevel(PinNameValue::GPIO35);
 }
 
 void InitializeADC()

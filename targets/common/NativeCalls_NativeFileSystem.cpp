@@ -146,50 +146,50 @@ HRESULT Library_NativeCalls_NativeFileSystem::FileCopy___STATIC__BOOLEAN__STRING
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeFileSystem::FileSetLength___STATIC__BOOLEAN__I4__I4(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeFileSystem::FileSetLength___STATIC__BOOLEAN__I4__I8(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
         FAULT_ON_NULL(stack.This())
         FIL *file = (FIL *)stack.Arg0().NumericByRef().s4;
-        int length = stack.Arg1().NumericByRef().s4;
+        CLR_INT64 length = stack.Arg1().NumericByRef().s8;
         bool result = File::FileSetLength(file, length);
         stack.SetResult_Boolean(result);
     }
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I4__I4(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I8__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
         FAULT_ON_NULL(stack.This())
         FIL *file = (FIL *)stack.Arg0().NumericByRef().s4;
-        CLR_INT32 length = File::FileGetLength(file);
-        stack.SetResult_I4(length);
+        CLR_INT64 length = File::FileGetLength(file);
+        stack.SetResult_I8(length);
     }
     NANOCLR_NOCLEANUP();
 }
-HRESULT Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I4__STRING(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeFileSystem::FileGetLength___STATIC__I8__STRING(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
         FAULT_ON_NULL(stack.This())
         const char *path = stack.Arg0().RecoverString();
-        CLR_INT32 length = File::FileGetLength(path);
-        stack.SetResult_I4(length);
+        CLR_INT64 length = File::FileGetLength(path);
+        stack.SetResult_I8(length);
     }
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeFileSystem::FileGetPosition___STATIC__I4__I4(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeFileSystem::FileGetPosition___STATIC__I8__I4(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
         FAULT_ON_NULL(stack.This())
         FIL *file = (FIL *)stack.Arg0().NumericByRef().s4;
-        CLR_INT32 length = File::FileGetPosition(file);
-        stack.SetResult_I4(length);
+        CLR_INT64 length = File::FileGetPosition(file);
+        stack.SetResult_I8(length);
     }
     NANOCLR_NOCLEANUP();
 }
@@ -228,13 +228,13 @@ HRESULT Library_NativeCalls_NativeFileSystem::FileWrite___STATIC__I4__I4__SZARRA
     NANOCLR_NOCLEANUP();
 }
 
-HRESULT Library_NativeCalls_NativeFileSystem::FileSeek___STATIC__I4__I4__I4__EmbeddedCLRIOFileSeekOrigin(CLR_RT_StackFrame &stack)
+HRESULT Library_NativeCalls_NativeFileSystem::FileSeek___STATIC__I4__I4__I8__EmbeddedCLRIOFileSeekOrigin(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
     {
         FAULT_ON_NULL(stack.This())
         FIL *file = (FIL *)stack.Arg0().NumericByRef().s4;
-        int position = stack.Arg1().NumericByRef().s4;
+        CLR_INT64 position = stack.Arg1().NumericByRef().s8;
         bool result = File::FileSeek(file, position);
         stack.SetResult_Boolean(result);
     }

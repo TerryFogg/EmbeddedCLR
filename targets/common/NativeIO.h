@@ -77,7 +77,6 @@ class GpioIO
     static void Initialize();
     static bool InitializePin(PinNameValue pin, GpioPinMode mode, GpioBias Bias);
     static GpioPinLevel ReadLevel(PinNameValue pinNumber);
-    static bool SetDirection(PinNameValue pinNameValue, GpioPinMode pinMode);
     static bool SetLevel(PinNameValue pinNumber, GpioPinLevel pinState);
     static bool AddInterrupt(
         PinNameValue pinNumber,

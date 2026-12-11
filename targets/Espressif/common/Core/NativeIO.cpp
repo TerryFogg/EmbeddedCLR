@@ -80,8 +80,8 @@ bool GpioIO::InitializePin(PinNameValue pinNameValue, GpioPinMode mode, GpioBias
             io_conf.pull_down_en = gpio_pulldown_t::GPIO_PULLDOWN_ENABLE;
             break;
     }
-    gpio_config(&io_conf);
-    return true;
+    esp_err_t result = gpio_config(&io_conf);
+    return (result == ESP_OK);
 }
 
 GpioPinLevel GpioIO::ReadLevel(PinNameValue pinNameValue)
@@ -90,18 +90,11 @@ GpioPinLevel GpioIO::ReadLevel(PinNameValue pinNameValue)
     return (GpioPinLevel)gpio_get_level(pinNumber);
 }
 
-bool GpioIO::SetDirection(PinNameValue pinNameValue, GpioPinMode pinMode)
-{
-    gpio_num_t pinNumber = (gpio_num_t)pinNameValue;
-    gpio_set_direction(pinNumber, (gpio_mode_t)pinMode);
-    return true;
-}
-
 bool GpioIO::SetLevel(PinNameValue pinNameValue, GpioPinLevel pinState)
 {
     gpio_num_t pinNumber = (gpio_num_t)pinNameValue;
-    gpio_set_level(pinNumber, (uint32_t)pinState);
-    return true;
+    esp_err_t result = gpio_set_level(pinNumber, (uint32_t)pinState);
+    return (result == ESP_OK);
 }
 
 bool GpioIO::AddInterrupt(PinNameValue pinNameValue, GpioInterruptMode interruptMode, void *alternateInterruptHandler)
@@ -122,36 +115,36 @@ bool GpioIO::AddInterrupt(PinNameValue pinNameValue, GpioInterruptMode interrupt
             break;
             break;
     }
-    ESP_ERROR_CHECK(gpio_set_intr_type(pinNumber, edge_events));
+     esp_err_t result = gpio_set_intr_type(pinNumber, edge_events);
     // passing pinNumber as the last argument to gpio_isr_handler_add() will allow us to identify which pin
     // triggered the interrupt in the handler
     if (alternateInterruptHandler != nullptr)
     {
-        ESP_ERROR_CHECK(gpio_isr_handler_add(pinNumber, (gpio_isr_t)alternateInterruptHandler, (void *)pinNumber));
+       result = gpio_isr_handler_add(pinNumber, (gpio_isr_t)alternateInterruptHandler, (void *)pinNumber);
     }
     else
     {
-        ESP_ERROR_CHECK(gpio_isr_handler_add(pinNumber, local_gpio_callback, (void *)pinNumber));
+        result = gpio_isr_handler_add(pinNumber, local_gpio_callback, (void *)pinNumber);
     }
-    return true;
+    return (result == ESP_OK);
 }
 
 bool GpioIO::EnableInterrupt(PinNameValue pinNameValue)
 {
-    gpio_intr_enable((gpio_num_t)pinNameValue);
-    return true;
+    esp_err_t result = gpio_intr_enable((gpio_num_t)pinNameValue);
+    return (result == ESP_OK);
 }
 
 bool GpioIO::DisableInterrupt(PinNameValue pinNameValue)
 {
-    gpio_intr_disable((gpio_num_t)pinNameValue);
-    return true;
+    esp_err_t result = gpio_intr_disable((gpio_num_t)pinNameValue);
+    return (result == ESP_OK);
 }
 
 bool GpioIO::RemoveInterrupt(PinNameValue pinNameValue)
 {
-    gpio_isr_handler_remove((gpio_num_t)pinNameValue);
-    return true;
+    esp_err_t result = gpio_isr_handler_remove((gpio_num_t)pinNameValue);
+    return (result == ESP_OK);
 }
 
 #pragma endregion
@@ -168,7 +161,6 @@ bool AdcIO::Initialize()
         .clk_src = (adc_oneshot_clk_src_t)ADC_DIGI_CLK_SRC_DEFAULT,
         .ulp_mode = adc_ulp_mode_t::ADC_ULP_MODE_DISABLE};
     esp_err_t result = adc_oneshot_new_unit(&init_config1, &adc1_handle);
-
     return (result == ESP_OK);
 }
 
@@ -178,13 +170,14 @@ bool AdcIO::AddChannel(int channelNumber)
         .atten = ADC_ATTEN_DB_12,
         .bitwidth = ADC_BITWIDTH_DEFAULT,
     };
-    adc_oneshot_config_channel(adc1_handle, (adc_channel_t)channelNumber, &chan_cfg);
-    return true;
+    esp_err_t result = adc_oneshot_config_channel(adc1_handle, (adc_channel_t)channelNumber, &chan_cfg);
+    return (result == ESP_OK);
 }
 
 bool AdcIO::Read(int channelNumber, int *data)
 {
-    return adc_oneshot_read(adc1_handle, (adc_channel_t)channelNumber, data);
+    esp_err_t result = adc_oneshot_read(adc1_handle, (adc_channel_t)channelNumber, data);
+    return (result == ESP_OK);
 }
 
 #pragma endregion
@@ -280,24 +273,24 @@ bool PwmIO::SetFrequency(PinNameValue pinNumber, int frequency)
     // All channels share the same timer, so we just set the frequency for the timer.
     // This could be changed to allow each channel to have its own timer, but that would require more complex management
     // of the timers and channels.
-    ledc_set_freq(LEDC_LOW_SPEED_MODE, LEDC_TIMER_0, frequency);
-    return true;
+    esp_err_t result = ledc_set_freq(LEDC_LOW_SPEED_MODE, LEDC_TIMER_0, frequency);
+    return (result == ESP_OK);
 }
 
 bool PwmIO::Start(PinNameValue pinNumber, int DutyCycle)
 {
     int channel = FindPwmChannel(pinNumber);
     ledc_set_duty(LEDC_LOW_SPEED_MODE, (ledc_channel_t)channel, DutyCycle);
-    ledc_update_duty(LEDC_LOW_SPEED_MODE, (ledc_channel_t)channel);
-    return true;
+    esp_err_t result = ledc_update_duty(LEDC_LOW_SPEED_MODE, (ledc_channel_t)channel);
+    return (result == ESP_OK);
 }
 
 bool PwmIO::Stop(PinNameValue pinNumber, bool IdleOutputHigh)
 {
     int channel = FindPwmChannel(pinNumber);
     int OutputLevel = IdleOutputHigh ? 1 : 0;
-    ledc_stop(LEDC_LOW_SPEED_MODE, (ledc_channel_t)channel, OutputLevel);
-    return true;
+    esp_err_t result = ledc_stop(LEDC_LOW_SPEED_MODE, (ledc_channel_t)channel, OutputLevel);
+    return (result == ESP_OK);
 }
 
 #pragma endregion
@@ -329,8 +322,7 @@ bool SerialIO::Initialize(
     result = uart_param_config(serialPort, &uart_config);
     uart_set_pin(serialPort, TX, RX, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     result = uart_driver_install(serialPort, 256, 256, 0, NULL, 0); //ESP_INTR_FLAG_IRAM);
-    (void)result;
-    return true;
+    return (result == ESP_OK);
 }
 
 int SerialIO::Write(int usartDeviceNumber, unsigned char *data, int dataLength)

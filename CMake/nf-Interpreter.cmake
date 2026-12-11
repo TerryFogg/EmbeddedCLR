@@ -3,6 +3,7 @@
 # See LICENSE file in the project root for full license information.
 #
 
+
 list(APPEND Core_Sources
             ${CMAKE_SOURCE_DIR}/src/CLR/Core/Cache.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/Core/Checks.cpp
@@ -148,9 +149,6 @@ list(APPEND Core_Sources
             ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Events/nf_rt_events_native.cpp
             ${CMAKE_SOURCE_DIR}/src/PAL/AsyncProcCall/AsyncContinuations.cpp
             ${CMAKE_SOURCE_DIR}/src/PAL/Events/nanoPAL_Events_functions.cpp
-
-
-
 )
 
 list(APPEND Core_Includes

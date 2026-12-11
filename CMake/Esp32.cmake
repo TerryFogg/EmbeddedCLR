@@ -3,48 +3,53 @@
 # See LICENSE file in the project root for full license information.
 #
 list(APPEND ESP32_Sources
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/CLR_Startup_Thread.c
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/Device_BlockStorage.c
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/nanoCRT.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/nanoHAL.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/nanoSupport_CRC32.c
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/NativeFile.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/NativeIO.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/targetHAL.c
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/targetHAL.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/platform_heap.c
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/targetHAL_Rtos.c
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/targetHAL_Time.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/targetPAL_Events.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/targetPAL_Timer.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/core/Target_BlockStorage_ESP32FlashDriver.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/CLR_Startup_Thread.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/Device_BlockStorage.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/nanoCRT.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/nanoHAL.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/nanoSupport_CRC32.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/NativeFile.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/NativeIO.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/targetHAL.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/targetHAL.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/platform_heap.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/targetHAL_Rtos.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/targetHAL_Time.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/targetPAL_Events.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/targetPAL_Timer.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/Target_BlockStorage_ESP32FlashDriver.c
 
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/WireProtocol/WireProtocol_HAL_Interface.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/WireProtocol/WireProtocol_ReceiverThread.cpp
-
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/board.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/Memory.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/platform_BlockStorage.c
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/targetHAL_Power.c
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/targetRandom.cpp
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/target_BlockStorage.c
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/target_common.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/WireProtocol/WireProtocol_HAL_Interface.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/WireProtocol/WireProtocol_ReceiverThread.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/nanoFramework.System.IO.Hashing/nf_sys_io_hashing_System_IO_Hashing_Crc32.cpp
+   
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/board.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/Memory.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/platform_BlockStorage.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/targetHAL_Power.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/targetRandom.cpp
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/target_BlockStorage.c
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/target_common.c
 
             ${CMAKE_SOURCE_DIR}/targets/Experimental/ConstantExtractor.cpp
+
+
 )
 
 list(APPEND ESP32_Includes
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/Core
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/FileSystem
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/Network
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/WireProtocol
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/common/include
-            ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/Core
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/FileSystem
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/Network
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/WireProtocol
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/include
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}
+            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/nanoFramework.System.IO.Hashing
 
             ${CMAKE_BINARY_DIR}/config
 
             ${CMAKE_SOURCE_DIR}/targets/Experimental
 )
+
 
 list(APPEND IDF_INCLUDES
             ${ESP32_IDF_PATH}/components/bt/include
@@ -72,6 +77,7 @@ list(APPEND IDF_INCLUDES
             ${ESP32_IDF_PATH}/components/esp_system/include
             ${ESP32_IDF_PATH}/components/esp_wifi/include
             ${ESP32_IDF_PATH}/components/esp_wifi_remote/esp_wifi/include
+            ${ESP32_IDF_PATH}/components/freertos/FreeRTOS-Kernel/include/freertos
             ${ESP32_IDF_PATH}/components/freertos/config/include
             ${ESP32_IDF_PATH}/components/freertos/config/riscv/include 
             ${ESP32_IDF_PATH}/components/freertos/esp_additions/include
@@ -96,7 +102,7 @@ target_include_directories(nanoCLR.elf PUBLIC
                            ${IDF_INCLUDES}
 )
 
-set(SDKCONFIG_OVERRIDES_FILE ${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/sdkconfig.defaults.esp32p4 )
+set(SDKCONFIG_OVERRIDES_FILE ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/sdkconfig.defaults.esp32p4 )
 
 # Create a list of IDF components to add to the build based on the options selected in the CMakeLists.txt file
 set( ADDITIONAL_IDF_COMPONENTS
@@ -177,6 +183,13 @@ foreach(component ${ADDITIONAL_IDF_COMPONENTS})
 endforeach()
 
 
+
+target_compile_definitions( nanoCLR.elf PUBLIC
+                            ESP_PLATFORM   # Important used by ESP-IDF
+                            PLATFORM_ESP32    # Something strange again
+)
+
+
 ##########################################################################################
 # Let the IDF build system handle the build of the IDF core and components used by nanoCLR
 ##########################################################################################
@@ -199,14 +212,6 @@ idf_build_process(esp32p4
 target_link_libraries(nanoCLR.elf ${IDF_LIBRARIES_TO_ADD})
 target_link_options(nanoCLR.elf PUBLIC "-Wl,--no-warn-rwx-segments")
 idf_build_executable(nanoCLR.elf)
-
-###############
-# Configuration
-###############
-configure_file(${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/target_os.h.in       ${CMAKE_BINARY_DIR}/target_os.h @ONLY)
-configure_file(${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/target_platform.h.in ${CMAKE_BINARY_DIR}/target_platform.h @ONLY)
-configure_file(${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/target_common.h.in   ${CMAKE_BINARY_DIR}/target_common.h @ONLY)
-configure_file(${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/target_board.h.in    ${CMAKE_BINARY_DIR}/target_board.h @ONLY)
 
 
 
@@ -246,13 +251,16 @@ add_custom_target(generate_partition ALL
 #       message(STATUS "Fixed IDF version. Is now: ${MY_IDF_VER_FIXED}")
 #   endif()
 
-
+configure_file(${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/target_os.h.in       ${CMAKE_BINARY_DIR}/target_os.h @ONLY)
+configure_file(${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/target_platform.h.in ${CMAKE_BINARY_DIR}/target_platform.h @ONLY)
+configure_file(${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/target_common.h.in   ${CMAKE_BINARY_DIR}/target_common.h @ONLY)
+configure_file(${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/target_board.h.in    ${CMAKE_BINARY_DIR}/target_board.h @ONLY)
 
 function(generate_partition_header csv_file output_header)
     find_partition("${csv_file}" "app" "factory"   NANOCLR_PARTITION_ADDRESS     NANOCLR_PARTITION_SIZE)
     find_partition("${csv_file}" "data" "0x84"     DEPLOYMENT_PARTITION_ADDRESS  DEPLOYMENT_PARTITION_SIZE)
     find_partition("${csv_file}" "data" "littlefs" CONFIG_PARTITION_ADDRESS      CONFIG_PARTITION_SIZE)
-    configure_file(${CMAKE_SOURCE_DIR}/targets/${VENDOR}/${TARGET_SERIES}/target_partition_info.h.in ${output_header} @ONLY)
+    configure_file(${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/target_partition_info.h.in ${output_header} @ONLY)
 endfunction()
 
 #

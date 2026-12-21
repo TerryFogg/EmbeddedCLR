@@ -9,36 +9,28 @@
 
 static const CLR_RT_MethodHandler method_lookup[] =
 {
-    NULL,
-    Library_nf_native_system_math_System_Math::Abs___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Abs___STATIC__R4__R4,
+    Library_nf_native_system_math_System_Math::Abs___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Acos___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Asin___STATIC__R8__R8,
-    Library_nf_native_system_math_System_Math::Atan___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Atan2___STATIC__R8__R8__R8,
+    Library_nf_native_system_math_System_Math::Atan___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Cbrt___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Ceiling___STATIC__R8__R8,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
     Library_nf_native_system_math_System_Math::Cos___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Cosh___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Exp___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Floor___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::IEEERemainder___STATIC__R8__R8__R8,
-    Library_nf_native_system_math_System_Math::Log___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Log10___STATIC__R8__R8,
-    NULL,
-    Library_nf_native_system_math_System_Math::Max___STATIC__R8__R8__R8,
+    Library_nf_native_system_math_System_Math::Log___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Max___STATIC__R4__R4__R4,
-    NULL,
-    Library_nf_native_system_math_System_Math::Min___STATIC__R8__R8__R8,
+    Library_nf_native_system_math_System_Math::Max___STATIC__R8__R8__R8,
     Library_nf_native_system_math_System_Math::Min___STATIC__R4__R4__R4,
+    Library_nf_native_system_math_System_Math::Min___STATIC__R8__R8__R8,
     Library_nf_native_system_math_System_Math::Pow___STATIC__R8__R8__R8,
     Library_nf_native_system_math_System_Math::Round___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Sign___STATIC__I4__R8,
-    NULL,
     Library_nf_native_system_math_System_Math::Sin___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Sinh___STATIC__R8__R8,
     Library_nf_native_system_math_System_Math::Sqrt___STATIC__R8__R8,
@@ -50,9 +42,9 @@ static const CLR_RT_MethodHandler method_lookup[] =
 const CLR_RT_NativeAssemblyData g_CLR_AssemblyNative_System_Math =
 {
     "System.Math",
-    0x9F9E2A7E,
+    0x8E82D5C4,
     method_lookup,
-    { 100, 0, 5, 5 }
+    ARRAYSIZE(method_lookup)
 };
 
 // clang-format on

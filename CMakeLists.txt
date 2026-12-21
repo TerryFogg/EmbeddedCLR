@@ -5,6 +5,9 @@
 cmake_minimum_required(VERSION 3.30)
 string(TIMESTAMP BUILD_TIMESTAMP UTC)
 
+# Disable module scanning globally ( It seems to take longer than compiling in most situations )
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF CACHE INTERNAL "C++ modules scanning")
+
 # The project command must come later for the RP2XXX series build system
 if( NOT ${TARGET_FAMILY} STREQUAL "RP2XXX")
   project(nanoFramework VERSION ${BUILD_VERSION} LANGUAGES C CXX ASM)

@@ -13,21 +13,27 @@ struct ExceptionLookup
 
 static const ExceptionLookup c_ExceptionLookup[] = {
 #define EL(hr, fld) {hr, &g_CLR_RT_WellKnownTypes.fld}
-    EL(CLR_E_APPDOMAIN_EXITED, m_AppDomainUnloadedException),
-    EL(CLR_E_INVALID_PARAMETER, m_ArgumentException),
-    EL(CLR_E_ARGUMENT_NULL, m_ArgumentNullException),
-    EL(CLR_E_OUT_OF_RANGE, m_ArgumentOutOfRangeException),
-    EL(CLR_E_INDEX_OUT_OF_RANGE, m_IndexOutOfRangeException),
-    EL(CLR_E_INVALID_CAST, m_InvalidCastException),
-    EL(CLR_E_FORMAT_EXCEPTION, m_FormatException),
-    EL(CLR_E_INVALID_OPERATION, m_InvalidOperationException),
-    EL(CLR_E_NOT_SUPPORTED, m_NotSupportedException),
-    EL(CLR_E_NOTIMPL, m_NotImplementedException),
-    EL(CLR_E_NULL_REFERENCE, m_NullReferenceException),
-    EL(CLR_E_OUT_OF_MEMORY, m_OutOfMemoryException),
-    EL(CLR_E_TIMEOUT, m_TimeoutException),
-    EL(CLR_E_OBJECT_DISPOSED, m_ObjectDisposedException),
-    EL(CLR_E_WATCHDOG_TIMEOUT, m_WatchdogException),
+    EL(CLR_E_APPDOMAIN_EXITED, AppDomainUnloadedException),
+    EL(CLR_E_INVALID_PARAMETER, ArgumentException),
+    EL(CLR_E_ARGUMENT_NULL, ArgumentNullException),
+    EL(CLR_E_OUT_OF_RANGE, ArgumentOutOfRangeException),
+    EL(CLR_E_INDEX_OUT_OF_RANGE, IndexOutOfRangeException),
+    EL(CLR_E_ARRAY_TYPE_MISMATCH, ArrayTypeMismatchException),
+    EL(CLR_E_TARGET, TargetException),
+    EL(CLR_E_TARGET_PARAMETER_COUNT, TargetParameterCountException),
+    EL(CLR_E_MEMBER_ACCESS, MemberAccessException),
+    EL(CLR_E_MISSING_METHOD, MissingMethodException),
+    EL(CLR_E_INVALID_CAST, InvalidCastException),
+    EL(CLR_E_FORMAT_EXCEPTION, FormatException),
+    EL(CLR_E_INVALID_OPERATION, InvalidOperationException),
+    EL(CLR_E_NOT_SUPPORTED, NotSupportedException),
+    EL(CLR_E_OVERFLOW, OverflowException),
+    EL(CLR_E_NOTIMPL, NotImplementedException),
+    EL(CLR_E_NULL_REFERENCE, NullReferenceException),
+    EL(CLR_E_OUT_OF_MEMORY, OutOfMemoryException),
+    EL(CLR_E_TIMEOUT, TimeoutException),
+    EL(CLR_E_OBJECT_DISPOSED, ObjectDisposedException),
+    EL(CLR_E_WATCHDOG_TIMEOUT, WatchdogException),
 
 #undef EL
 };
@@ -50,7 +56,7 @@ HRESULT Library_corlib_native_System_Exception::get_StackTrace___STRING(CLR_RT_S
     CLR_RT_HeapBlock tmpArray;
     CLR_RT_HeapBlock *pThis;
 
-    tmpArray.SetObjectReference(NULL);
+    tmpArray.SetObjectReference(nullptr);
     CLR_RT_ProtectFromGC gc(tmpArray);
 
     pThis = stack.This();
@@ -66,32 +72,45 @@ HRESULT Library_corlib_native_System_Exception::get_StackTrace___STRING(CLR_RT_S
     }
 
     if (depth == 0)
-        NANOCLR_SET_AND_LEAVE(stack.SetResult_String(NULL));
+    {
+        NANOCLR_SET_AND_LEAVE(stack.SetResult_String(nullptr));
+    }
 
-    NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_Array::CreateInstance(tmpArray, depth, g_CLR_RT_WellKnownTypes.m_String));
+    NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_Array::CreateInstance(tmpArray, depth, g_CLR_RT_WellKnownTypes.String));
 
     pStackTrace = (StackTrace *)pArray->GetFirstElement();
     pBlkString = (CLR_RT_HeapBlock *)tmpArray.DereferenceArray()->GetFirstElement();
 
     for (int i = 0; i < depth; i++)
     {
-        strName = &buf[0];
-        iName = MAXSTRLEN(buf) - 2;
+        if (pStackTrace->m_md.data == 0)
+        {
+            NANOCLR_CHECK_HRESULT(
+                CLR_RT_HeapBlock_String::CreateInstance(
+                    *pBlkString,
+                    "--- End of stack trace from previous location ---\r\n"));
+        }
+        else
+        {
+            strName = &buf[0];
+            iName = MAXSTRLEN(buf) - 2;
 
-        NANOCLR_CHECK_HRESULT(g_CLR_RT_TypeSystem.BuildMethodName(pStackTrace->m_md, strName, iName));
+            NANOCLR_CHECK_HRESULT(g_CLR_RT_TypeSystem.BuildMethodName(pStackTrace->m_md, nullptr, strName, iName));
 
-        memcpy(strName, "\r\n\0", 3);
+            memcpy(strName, "\r\n\0", 3);
 
-        NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_String::CreateInstance(*pBlkString, buf));
+            NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_String::CreateInstance(*pBlkString, buf));
+        }
 
         pStackTrace++;
         pBlkString++;
     }
 
-    NANOCLR_SET_AND_LEAVE(Library_corlib_native_System_String::Concat(
-        stack,
-        (CLR_RT_HeapBlock *)tmpArray.DereferenceArray()->GetFirstElement(),
-        depth));
+    NANOCLR_SET_AND_LEAVE(
+        Library_corlib_native_System_String::Concat(
+            stack,
+            (CLR_RT_HeapBlock *)tmpArray.DereferenceArray()->GetFirstElement(),
+            depth));
 
     NANOCLR_NOCLEANUP();
 }
@@ -119,7 +138,7 @@ HRESULT Library_corlib_native_System_Exception::CreateInstance(
 
     CLR_RT_HeapBlock *obj;
 
-    _ASSERTE(CLR_RT_ExecutionEngine::IsInstanceOf(cls, g_CLR_RT_WellKnownTypes.m_Exception));
+    _ASSERTE(CLR_RT_ExecutionEngine::IsInstanceOf(cls, g_CLR_RT_WellKnownTypes.Exception));
 
     if (FAILED(hr = g_CLR_RT_ExecutionEngine.NewObjectFromIndex(ref, cls)))
     {
@@ -155,7 +174,7 @@ HRESULT Library_corlib_native_System_Exception::CreateInstance(
     CLR_RT_StackFrame *stack)
 {
     NATIVE_PROFILE_CLR_CORE();
-    CLR_RT_TypeDef_Index *cls = &g_CLR_RT_WellKnownTypes.m_Exception;
+    CLR_RT_TypeDef_Index *cls = &g_CLR_RT_WellKnownTypes.Exception;
 
     _ASSERTE(FAILED(hrIn));
 
@@ -163,7 +182,11 @@ HRESULT Library_corlib_native_System_Exception::CreateInstance(
     {
         if (c_ExceptionLookup[i].hr == hrIn)
         {
-            cls = c_ExceptionLookup[i].ptr;
+            if (NANOCLR_INDEX_IS_VALID(*c_ExceptionLookup[i].ptr))
+            {
+                cls = c_ExceptionLookup[i].ptr;
+            }
+
             break;
         }
     }
@@ -171,7 +194,10 @@ HRESULT Library_corlib_native_System_Exception::CreateInstance(
     return CreateInstance(ref, *cls, hrIn, stack);
 }
 
-HRESULT Library_corlib_native_System_Exception::SetStackTrace(CLR_RT_HeapBlock &ref, CLR_RT_StackFrame *stack)
+HRESULT Library_corlib_native_System_Exception::SetStackTrace(
+    CLR_RT_HeapBlock &ref,
+    CLR_RT_StackFrame *stack,
+    CLR_RT_HeapBlock *captured)
 {
     NATIVE_PROFILE_CLR_CORE();
     NANOCLR_HEADER();
@@ -185,7 +211,7 @@ HRESULT Library_corlib_native_System_Exception::SetStackTrace(CLR_RT_HeapBlock &
 
     if (stack)
     {
-        if (CLR_RT_ExecutionEngine::IsInstanceOf(ref, g_CLR_RT_WellKnownTypes.m_Exception) == false)
+        if (CLR_RT_ExecutionEngine::IsInstanceOf(ref, g_CLR_RT_WellKnownTypes.Exception) == false)
         {
             NANOCLR_SET_AND_LEAVE(CLR_E_WRONG_TYPE);
         }
@@ -203,10 +229,8 @@ HRESULT Library_corlib_native_System_Exception::SetStackTrace(CLR_RT_HeapBlock &
             (void)array;
 
             // create an empty array for the stack trace
-            NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_Array::CreateInstance(
-                obj[FIELD___stackTrace],
-                depth,
-                g_CLR_RT_WellKnownTypes.m_UInt8));
+            NANOCLR_CHECK_HRESULT(
+                CLR_RT_HeapBlock_Array::CreateInstance(obj[FIELD___stackTrace], depth, g_CLR_RT_WellKnownTypes.UInt8));
         }
         else
         {
@@ -219,14 +243,33 @@ HRESULT Library_corlib_native_System_Exception::SetStackTrace(CLR_RT_HeapBlock &
             }
             NANOCLR_FOREACH_NODE_BACKWARD_END();
 
-            NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_Array::CreateInstance(
-                obj[FIELD___stackTrace],
-                depth * sizeof(StackTrace),
-                g_CLR_RT_WellKnownTypes.m_UInt8));
+            CLR_RT_HeapBlock_Array *prefix = captured ? captured->DereferenceArray() : nullptr;
+            CLR_UINT32 prefixDepth = prefix ? prefix->m_numOfElements / sizeof(StackTrace) : 0;
+
+            if (prefixDepth)
+            {
+                depth += prefixDepth + 1;
+            }
+
+            NANOCLR_CHECK_HRESULT(
+                CLR_RT_HeapBlock_Array::CreateInstance(
+                    obj[FIELD___stackTrace],
+                    depth * sizeof(StackTrace),
+                    g_CLR_RT_WellKnownTypes.UInt8));
 
             // get a pointer to the array
             array = obj[FIELD___stackTrace].DereferenceArray();
             dst = (StackTrace *)array->GetFirstElement();
+
+            if (prefixDepth)
+            {
+                memcpy(dst, captured->DereferenceArray()->GetFirstElement(), prefixDepth * sizeof(StackTrace));
+                dst += prefixDepth;
+
+                dst->m_md.data = 0;
+                dst->m_IP = 0;
+                dst++;
+            }
 
             // crawl the stack to get the stack trace
             NANOCLR_FOREACH_NODE_BACKWARD__DIRECT(CLR_RT_StackFrame, stackSub, stack)
@@ -251,10 +294,11 @@ HRESULT Library_corlib_native_System_Exception::SetStackTrace(CLR_RT_HeapBlock &
 #else
         (void)dst;
         (void)array;
+        (void)captured;
 
         // create an empty array for the stack trace
         NANOCLR_CHECK_HRESULT(
-            CLR_RT_HeapBlock_Array::CreateInstance(obj[FIELD___stackTrace], depth, g_CLR_RT_WellKnownTypes.m_UInt8));
+            CLR_RT_HeapBlock_Array::CreateInstance(obj[FIELD___stackTrace], depth, g_CLR_RT_WellKnownTypes.UInt8));
 
 #endif
     }
@@ -265,7 +309,7 @@ HRESULT Library_corlib_native_System_Exception::SetStackTrace(CLR_RT_HeapBlock &
 CLR_RT_HeapBlock *Library_corlib_native_System_Exception::GetTarget(CLR_RT_HeapBlock &ref)
 {
     NATIVE_PROFILE_CLR_CORE();
-    return CLR_RT_ExecutionEngine::IsInstanceOf(ref, g_CLR_RT_WellKnownTypes.m_Exception) ? ref.Dereference() : NULL;
+    return CLR_RT_ExecutionEngine::IsInstanceOf(ref, g_CLR_RT_WellKnownTypes.Exception) ? ref.Dereference() : nullptr;
 }
 
 Library_corlib_native_System_Exception::StackTrace *Library_corlib_native_System_Exception::GetStackTrace(
@@ -287,5 +331,5 @@ Library_corlib_native_System_Exception::StackTrace *Library_corlib_native_System
 
     depth = 0;
 
-    return NULL;
+    return nullptr;
 }

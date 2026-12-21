@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright (c) .NET Foundation and Contributors
 // Portions Copyright (c) Microsoft Corporation.  All rights reserved.
 // See LICENSE file in the project root for full license information.
@@ -9,10 +9,16 @@
 #include <WireProtocol.h>
 #include <WireProtocol_Message.h>
 #include <WireProtocol_MonitorCommands.h>
+#include <WireProtocol_Transport.h>
 #include "Debugger.h"
 #include <corlib_native.h>
 #include <target_common.h>
 #include <nanoHAL_StorageOperation.h>
+
+#if CONFIG_NF_FEATURE_HAS_MCUBOOT
+#include <mcuboot_config/mcuboot_config.h>
+#include <MCUboot_StartupPolicy.h>
+#endif
 
 #define __min(a, b) (((a) < (b)) ? (a) : (b))
 
@@ -20,7 +26,110 @@
 
 CLR_DBG_Debugger *g_CLR_DBG_Debugger;
 
-BlockStorageDevice *CLR_DBG_Debugger::m_deploymentStorageDevice = NULL;
+BlockStorageDevice *CLR_DBG_Debugger::m_deploymentStorageDevice = nullptr;
+
+//--//
+
+// The wire protocol structs exchanging heap block references must have the same layout on 32 and 64 bit platforms.
+static_assert(sizeof(CLR_DBG_Commands::Debugging_Value) == 180, "Debugging_Value layout changed");
+static_assert(sizeof(CLR_DBG_Commands::Debugging_Value_GetField) == 12, "Debugging_Value_GetField layout changed");
+static_assert(sizeof(CLR_DBG_Commands::Debugging_Value_GetArray) == 8, "Debugging_Value_GetArray layout changed");
+static_assert(sizeof(CLR_DBG_Commands::Debugging_Value_GetBlock) == 4, "Debugging_Value_GetBlock layout changed");
+static_assert(sizeof(CLR_DBG_Commands::Debugging_Value_SetBlock) == 16, "Debugging_Value_SetBlock layout changed");
+static_assert(sizeof(CLR_DBG_Commands::Debugging_Value_SetArray) == 16, "Debugging_Value_SetArray layout changed");
+static_assert(sizeof(CLR_DBG_Commands::Debugging_Value_Assign) == 8, "Debugging_Value_Assign layout changed");
+static_assert(
+    sizeof(CLR_DBG_Commands::Debugging_Resolve_VirtualMethod) == 8,
+    "Debugging_Resolve_VirtualMethod layout changed");
+
+#if defined(NANOCLR_ENABLE_SOURCELEVELDEBUGGING)
+
+#if !defined(UINTPTR_MAX)
+#error "UINTPTR_MAX is required to select the heap block handle encoding"
+#endif
+
+// Heap block references exchanged with the debugger over the wire protocol are 32-bit handles.
+// On 32-bit platforms the handle is the pointer itself.
+// On 64-bit platforms it's the offset from the managed heap base, biased so that 0 stays reserved for nullptr.
+// The mapping is linear, so the debugger can do arithmetic on handles (e.g. +4/-4) and still round-trip them.
+// 0xFFFFFFFF is reserved for the "no reference" sentinel (CLR_RT_HeapBlock *)-1 and never decodes to a heap block.
+
+static const CLR_UINT32 c_HeapBlockHandleSentinel = 0xFFFFFFFFu;
+
+// Handles coming from the debugger are only turned into pointers when they land on a heap block inside the heap.
+static CLR_RT_HeapBlock *ValidateHeapBlockAddress(uintptr_t address)
+{
+    uintptr_t base = (uintptr_t)s_CLR_RT_Heap.location;
+
+    if (address >= base && (address - base) <= s_CLR_RT_Heap.size &&
+        (s_CLR_RT_Heap.size - (address - base)) >= sizeof(CLR_RT_HeapBlock) && (address % sizeof(CLR_UINT32)) == 0)
+    {
+        return (CLR_RT_HeapBlock *)address;
+    }
+
+    return nullptr;
+}
+
+#if UINTPTR_MAX > 0xFFFFFFFFu
+
+static const uintptr_t c_HeapBlockHandleBias = 4;
+
+static CLR_UINT32 HeapBlockToHandle(const void *ptr)
+{
+    if (ptr == nullptr)
+    {
+        return 0;
+    }
+
+    if (ptr == (const void *)-1)
+    {
+        return c_HeapBlockHandleSentinel;
+    }
+
+    uintptr_t base = (uintptr_t)s_CLR_RT_Heap.location;
+    uintptr_t address = (uintptr_t)ptr;
+
+    if (address < base || (address - base) > (uintptr_t)(c_HeapBlockHandleSentinel - 1 - c_HeapBlockHandleBias))
+    {
+        // outside the range that can be represented by a handle
+        ASSERT(false);
+        return 0;
+    }
+
+    return (CLR_UINT32)(address - base + c_HeapBlockHandleBias);
+}
+
+static CLR_RT_HeapBlock *HandleToHeapBlock(CLR_UINT32 handle)
+{
+    if (handle < c_HeapBlockHandleBias || handle == c_HeapBlockHandleSentinel)
+    {
+        return nullptr;
+    }
+
+    return ValidateHeapBlockAddress((uintptr_t)s_CLR_RT_Heap.location + (uintptr_t)handle - c_HeapBlockHandleBias);
+}
+
+#else
+
+static CLR_UINT32 HeapBlockToHandle(const void *ptr)
+{
+    // the (CLR_RT_HeapBlock *)-1 sentinel maps to c_HeapBlockHandleSentinel as is
+    return (CLR_UINT32)(uintptr_t)ptr;
+}
+
+static CLR_RT_HeapBlock *HandleToHeapBlock(CLR_UINT32 handle)
+{
+    if (handle == 0 || handle == c_HeapBlockHandleSentinel)
+    {
+        return nullptr;
+    }
+
+    return ValidateHeapBlockAddress((uintptr_t)handle);
+}
+
+#endif
+
+#endif // #if defined(NANOCLR_ENABLE_SOURCELEVELDEBUGGING)
 
 //--//
 
@@ -129,7 +238,7 @@ HRESULT CLR_DBG_Debugger::CreateInstance()
     }
     else
     {
-        m_deploymentStorageDevice = NULL;
+        m_deploymentStorageDevice = nullptr;
     }
 
     // UNDONE: FIXME: MFUpdate_Initialize();
@@ -168,7 +277,7 @@ HRESULT CLR_DBG_Debugger::DeleteInstance()
     // free debugger
     platform_free(g_CLR_DBG_Debugger);
 
-    g_CLR_DBG_Debugger = NULL;
+    g_CLR_DBG_Debugger = nullptr;
 
     NANOCLR_NOCLEANUP_NOLABEL();
 }
@@ -213,7 +322,7 @@ CLR_RT_AppDomain *CLR_DBG_Debugger::GetAppDomainFromID(CLR_UINT32 id)
     }
     NANOCLR_FOREACH_NODE_END();
 
-    return NULL;
+    return nullptr;
 }
 #endif // NANOCLR_APPDOMAINS
 
@@ -234,7 +343,7 @@ CLR_RT_Thread *CLR_DBG_Debugger::GetThreadFromPid(CLR_INT32 pid)
     }
     NANOCLR_FOREACH_NODE_END();
 
-    return NULL;
+    return nullptr;
 }
 
 HRESULT CLR_DBG_Debugger::CreateListOfThreads(CLR_DBG_Commands::Debugging_Thread_List::Reply *&cmdReply, int &totLen)
@@ -301,7 +410,7 @@ HRESULT CLR_DBG_Debugger::CreateListOfCalls(
                     dst.m_IP = (CLR_UINT32)(call->m_inlineFrame->m_frame.m_IP - call->m_inlineFrame->m_frame.m_IPStart);
 #if defined(NANOCLR_APPDOMAINS)
                     dst.m_appDomainID = call->m_appDomain->m_id;
-                    dst.m_flags = call->m_flags;
+                    dst.Flags = call->m_flags;
 #endif
                 }
 #endif
@@ -320,7 +429,7 @@ HRESULT CLR_DBG_Debugger::CreateListOfCalls(
 
 #if defined(NANOCLR_APPDOMAINS)
                 dst.m_appDomainID = call->m_appDomain->m_id;
-                dst.m_flags = call->m_flags;
+                dst.Flags = call->m_flags;
 #endif
             }
 
@@ -361,6 +470,57 @@ HRESULT CLR_DBG_Debugger::CreateListOfCalls(
 // all Monitor_nnnnnnn, Debugger_nnnnn and Profiller_nnnn handlers have to execute the respective reply
 // if the handler fails to execute, it will return false and then the caller will reply with a failed reply
 
+bool CLR_DBG_Debugger::Monitor_Authenticate(WP_Message *msg)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    // only requests are handled
+    if ((msg->m_header.m_flags & WP_Flags_c_Reply) != 0)
+    {
+        return true;
+    }
+
+    uint32_t result = WP_AuthResult_Ok;
+
+    // a session that doesn't require authentication (serial, or no token set) is always authenticated
+    if (WP_Auth_IsRequired())
+    {
+        uint32_t length = 0;
+        const uint8_t *token = msg->m_payload;
+
+        if (token != nullptr && msg->m_header.m_size >= sizeof(length))
+        {
+            memcpy(&length, token, sizeof(length));
+            token += sizeof(length);
+
+            if (length > msg->m_header.m_size - sizeof(length))
+            {
+                // malformed request, count it as a failure
+                length = WP_AUTH_TOKEN_MAX_LENGTH + 1;
+                token = nullptr;
+            }
+        }
+        else
+        {
+            length = WP_AUTH_TOKEN_MAX_LENGTH + 1;
+            token = nullptr;
+        }
+
+        result = WP_Auth_Verify(token, length);
+    }
+
+    // always acknowledged, the outcome is the result in the payload
+    WP_ReplyToCommand(msg, true, false, &result, sizeof(result));
+
+    if (result == WP_AuthResult_Dropped)
+    {
+        // too many failures
+        WP_Transport_DropClient();
+    }
+
+    return true;
+}
+
 bool CLR_DBG_Debugger::Monitor_Ping(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
@@ -377,10 +537,10 @@ bool CLR_DBG_Debugger::Monitor_Ping(WP_Message *msg)
     if ((msg->m_header.m_flags & WP_Flags_c_Reply) == 0)
     {
         Monitor_Ping_Reply cmdReply;
-        Monitor_Ping_Command *cmd = (Monitor_Ping_Command *)msg->m_payload;
+        auto *cmd = (Monitor_Ping_Command *)msg->m_payload;
 
         // default is to stop the debugger (backwards compatibility)
-        fStopOnBoot = (cmd != NULL) && (cmd->Flags & Monitor_Ping_c_Ping_DbgFlag_Stop);
+        fStopOnBoot = (cmd != nullptr) && (cmd->Flags & Monitor_Ping_c_Ping_DbgFlag_Stop);
 
         cmdReply.Source = Monitor_Ping_c_Ping_Source_NanoCLR;
 
@@ -403,6 +563,23 @@ bool CLR_DBG_Debugger::Monitor_Ping(WP_Message *msg)
 #endif
 
         // capability flags
+#if CONFIG_NF_FEATURE_HAS_MCUBOOT
+        // MCUboot target: MCUboot is the bootloader
+        cmdReply.Flags |= Monitor_Ping_c_HasMCUboot;
+
+        // report MCUBOOT_HEADER_SIZE so the debugger can compose a valid image around deployments
+#if (MCUBOOT_HEADER_SIZE == 0x200)
+        cmdReply.Flags |= Monitor_Ping_c_HeaderSize_0x200;
+#elif (MCUBOOT_HEADER_SIZE == 0x400)
+        cmdReply.Flags |= Monitor_Ping_c_HeaderSize_0x400;
+#elif (MCUBOOT_HEADER_SIZE == 0x800)
+        cmdReply.Flags |= Monitor_Ping_c_HeaderSize_0x800;
+#elif (MCUBOOT_HEADER_SIZE == 0x1000)
+        cmdReply.Flags |= Monitor_Ping_c_HeaderSize_0x1000;
+#else
+#error "MCUBOOT_HEADER_SIZE value is not reportable over Wire Protocol; add a Monitor_Ping_c_HeaderSize_* flag for it."
+#endif
+#else
         if (::Target_HasNanoBooter())
         {
             cmdReply.Flags |= Monitor_Ping_c_HasNanoBooter;
@@ -412,11 +589,7 @@ bool CLR_DBG_Debugger::Monitor_Ping(WP_Message *msg)
         {
             cmdReply.Flags |= Monitor_Ping_c_HasProprietaryBooter;
         }
-
-        if (::Target_IFUCapable())
-        {
-            cmdReply.Flags |= Monitor_Ping_c_IFUCapable;
-        }
+#endif
 
         if (::Target_ConfigUpdateRequiresErase())
         {
@@ -428,13 +601,13 @@ bool CLR_DBG_Debugger::Monitor_Ping(WP_Message *msg)
     }
     else
     {
-        Monitor_Ping_Reply *pingReply = (Monitor_Ping_Reply *)msg->m_payload;
+        auto *pingReply = (Monitor_Ping_Reply *)msg->m_payload;
 
         // default is to stop the debugger (backwards compatibility)
-        fStopOnBoot = (pingReply != NULL) && (pingReply->Flags & Monitor_Ping_c_Ping_DbgFlag_Stop);
+        fStopOnBoot = (pingReply != nullptr) && (pingReply->Flags & Monitor_Ping_c_Ping_DbgFlag_Stop);
 
         // done, send reply
-        WP_ReplyToCommand(msg, true, false, NULL, 0);
+        WP_ReplyToCommand(msg, true, false, nullptr, 0);
     }
 
     if (CLR_EE_DBG_IS_MASK(StateInitialize, StateMask))
@@ -449,6 +622,8 @@ bool CLR_DBG_Debugger::Monitor_Ping(WP_Message *msg)
         }
     }
 
+    ::Events_Set(SYSTEM_EVENT_FLAG_DEBUGGER_ACTIVITY);
+
     return true;
 }
 
@@ -456,10 +631,10 @@ bool CLR_DBG_Debugger::Monitor_FlashSectorMap(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    BlockStorageDevice *storageDevices = NULL;
-    BlockStorageDevice *device = NULL;
-    DeviceBlockInfo *devicesBlockInfos = NULL;
-    Flash_BlockRegionInfo *pData = NULL;
+    BlockStorageDevice *storageDevices = nullptr;
+    BlockStorageDevice *device = nullptr;
+    DeviceBlockInfo *devicesBlockInfos = nullptr;
+    Flash_BlockRegionInfo *pData = nullptr;
     bool success = false;
     unsigned int rangeCount = 0;
     unsigned int rangeIndex = 0;
@@ -472,14 +647,14 @@ bool CLR_DBG_Debugger::Monitor_FlashSectorMap(WP_Message *msg)
 
         // get an array of pointer to all the storage devices in the list and then request the device info
         storageDevices = (BlockStorageDevice *)platform_malloc(numDevices * sizeof(BlockStorageDevice));
-        if (storageDevices == NULL)
+        if (storageDevices == nullptr)
         {
             // allocation failed
             goto cmd_executed;
         }
 
         devicesBlockInfos = (DeviceBlockInfo *)platform_malloc(numDevices * sizeof(DeviceBlockInfo));
-        if (devicesBlockInfos == NULL)
+        if (devicesBlockInfos == nullptr)
         {
             // allocation failed
             goto cmd_executed;
@@ -502,7 +677,7 @@ bool CLR_DBG_Debugger::Monitor_FlashSectorMap(WP_Message *msg)
 
             // sanity check
             device = &storageDevices[i];
-            if (device == NULL)
+            if (device == nullptr)
             {
                 // failed
                 goto cmd_executed;
@@ -519,7 +694,7 @@ bool CLR_DBG_Debugger::Monitor_FlashSectorMap(WP_Message *msg)
 
                 pData = (Flash_BlockRegionInfo *)platform_malloc(size);
 
-                if (pData == NULL)
+                if (pData == nullptr)
                 {
                     goto cmd_executed;
                 }
@@ -610,13 +785,15 @@ bool CLR_DBG_Debugger::CheckPermission(ByteAddress address, int mode)
     switch (mode)
     {
         case AccessMemory_Check:
-            hasPermission = true;
+            // a CRC of a small range reveals its content, so the configuration region can't be checked either
+            hasPermission = !BlockRange_IsConfig(range);
             break;
         case AccessMemory_Read:
+            // the configuration region can't be read: it holds certificates, private keys and passwords
+            // configuration blocks are managed with Monitor_ConfigurationOperation
             switch (range.RangeType)
             {
                 // fall through
-                case BlockRange_BLOCKTYPE_CONFIG:
                 case BlockRange_BLOCKTYPE_BOOTSTRAP:
                 case BlockRange_BLOCKTYPE_DIRTYBIT:
                 case BlockRange_BLOCKTYPE_FILESYSTEM:
@@ -631,9 +808,14 @@ bool CLR_DBG_Debugger::CheckPermission(ByteAddress address, int mode)
             }
             break;
         case AccessMemory_Write:
-            if (BlockRange_IsDeployment(range) || BlockRange_IsConfig(range))
+            if (BlockRange_IsDeployment(range))
             {
                 hasPermission = true;
+            }
+            else if (BlockRange_IsConfig(range))
+            {
+                // configuration blocks are managed with Monitor_ConfigurationOperation
+                hasPermission = false;
             }
             else
             {
@@ -650,7 +832,6 @@ bool CLR_DBG_Debugger::CheckPermission(ByteAddress address, int mode)
                 case BlockRange_BLOCKTYPE_SIMPLE_A:
                 case BlockRange_BLOCKTYPE_SIMPLE_B:
                 case BlockRange_BLOCKTYPE_UPDATE:
-                case BlockRange_BLOCKTYPE_CONFIG:
                     hasPermission = true;
                     break;
             }
@@ -749,13 +930,13 @@ void CLR_DBG_Debugger::AccessMemory(
                             if (mode == AccessMemory_Check)
                             {
                                 // compute CRC32 of the memory segment
-                                crc32 = SUPPORT_ComputeCRC((const void *)accessAddress, NumOfBytes, crc32);
+                                crc32 = SUPPORT_ComputeCRC((const void *)(uintptr_t)accessAddress, NumOfBytes, crc32);
                                 *(CLR_DBG_Commands_Monitor_CheckMemory_Reply *)buf = crc32;
                             }
                             else
                             {
                                 // copy memory segment to buffer
-                                memcpy((unsigned char *)bufPtr, (const void *)accessAddress, NumOfBytes);
+                                memcpy((unsigned char *)bufPtr, (const void *)(uintptr_t)accessAddress, NumOfBytes);
                             }
                         }
                         else
@@ -804,7 +985,7 @@ void CLR_DBG_Debugger::AccessMemory(
                             if (mode == AccessMemory_Read && isMemoryMapped)
                             {
                                 // copy memory segment to buffer
-                                memcpy((unsigned char *)bufPtr, (const void *)accessAddress, NumOfBytes);
+                                memcpy((unsigned char *)bufPtr, (const void *)(uintptr_t)accessAddress, NumOfBytes);
 
                                 // done here
                                 return;
@@ -813,7 +994,7 @@ void CLR_DBG_Debugger::AccessMemory(
                             if (isMemoryMapped)
                             {
                                 // adjust buffer pointer to match access address
-                                bufPtr = (unsigned char *)accessAddress;
+                                bufPtr = (unsigned char *)(uintptr_t)accessAddress;
                             }
 
                             // compute CRC32 of the memory segment
@@ -886,9 +1067,9 @@ void CLR_DBG_Debugger::AccessMemory(
 
 #if defined(VIRTUAL_DEVICE)
 
-        bool proceed = false;
+        proceed = false;
         void *temp;
-        temp = (void *)sectAddr;
+        temp = (void *)(uintptr_t)sectAddr;
 
         switch (mode)
         {
@@ -925,17 +1106,17 @@ void CLR_DBG_Debugger::AccessMemory(
                     break;
 
                 case AccessMemory_Read:
-                    memcpy(buf, (const void *)sectAddr, lengthInBytes);
+                    memcpy(buf, (const void *)(uintptr_t)sectAddr, lengthInBytes);
                     break;
 
                 case AccessMemory_Write:
                     unsigned char *memPtr;
-                    memPtr = (unsigned char *)sectAddr;
+                    memPtr = (unsigned char *)(uintptr_t)sectAddr;
                     memcpy(memPtr, buf, lengthInBytes);
                     break;
 
                 case AccessMemory_Erase:
-                    memPtr = (unsigned char *)sectAddr;
+                    memPtr = (unsigned char *)(uintptr_t)sectAddr;
                     if (lengthInBytes != 0)
                         memset(memPtr, 0xFF, lengthInBytes);
                     break;
@@ -953,7 +1134,7 @@ bool CLR_DBG_Debugger::Monitor_ReadMemory(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands_Monitor_ReadMemory *cmd = (CLR_DBG_Commands_Monitor_ReadMemory *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands_Monitor_ReadMemory *)msg->m_payload;
     uint8_t *buffer;
     uint32_t errorCode;
 
@@ -975,12 +1156,21 @@ bool CLR_DBG_Debugger::Monitor_ReadMemory(WP_Message *msg)
     buffer = (uint8_t *)platform_malloc(allocationSize);
 
     // sanity check
-    if (buffer != NULL)
+    if (buffer != nullptr)
     {
         // clear allocated memory
         memset(buffer, 0, allocationSize);
 
         g_CLR_DBG_Debugger->AccessMemory(cmd->address, len, (buffer + sizeof(uint32_t)), AccessMemory_Read, &errorCode);
+
+        // the reply starts with the error code, so a refused read isn't taken as data
+        memcpy(buffer, &errorCode, sizeof(uint32_t));
+
+        if (errorCode != AccessMemoryErrorCode_NoError)
+        {
+            // don't send back anything that may have been copied before the failure
+            memset(buffer + sizeof(uint32_t), 0, len);
+        }
 
         WP_ReplyToCommand(msg, true, false, buffer, allocationSize);
 
@@ -1059,14 +1249,14 @@ bool CLR_DBG_Debugger::Monitor_Execute(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Monitor_Execute *cmd = (CLR_DBG_Commands::Monitor_Execute *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Monitor_Execute *)msg->m_payload;
 
 #if defined(BUILD_RTM)
     if (!DebuggerPort_IsUsingSsl(HalSystemConfig.DebuggerPort))
         return false;
 #endif
 
-    WP_ReplyToCommand(msg, true, false, NULL, 0);
+    WP_ReplyToCommand(msg, true, false, nullptr, 0);
 
     ((void (*)())(size_t)cmd->m_address)();
 
@@ -1079,10 +1269,16 @@ bool CLR_DBG_Debugger::Monitor_Reboot(WP_Message *msg)
 
     bool success = true;
 
-    CLR_DBG_Commands::Monitor_Reboot *cmd = (CLR_DBG_Commands::Monitor_Reboot *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Monitor_Reboot *)msg->m_payload;
 
     if (CLR_DBG_Commands::Monitor_Reboot::c_EnterNanoBooter ==
         (cmd->m_flags & CLR_DBG_Commands::Monitor_Reboot::c_EnterNanoBooter))
+    {
+        success = RequestToLaunchNanoBooter(0);
+    }
+    else if (
+        CLR_DBG_Commands::Monitor_Reboot::c_EnterMcubootSerial ==
+        (cmd->m_flags & CLR_DBG_Commands::Monitor_Reboot::c_EnterMcubootSerial))
     {
         success = RequestToLaunchNanoBooter(0);
     }
@@ -1093,14 +1289,18 @@ bool CLR_DBG_Debugger::Monitor_Reboot(WP_Message *msg)
         success = RequestToLaunchProprietaryBootloader();
     }
 
-    WP_ReplyToCommand(msg, success, false, NULL, 0);
+    WP_ReplyToCommand(msg, success, false, nullptr, 0);
 
     // on success, apply reboot options and set reboot pending flag
     if (success)
     {
+        WP_Transport_Flush();
+
         g_CLR_RT_ExecutionEngine.m_iReboot_Options = cmd->m_flags;
 
         CLR_EE_DBG_SET(RebootPending);
+
+        ::Events_Set(SYSTEM_EVENT_FLAG_DEBUGGER_ACTIVITY);
     }
 
     return true;
@@ -1129,7 +1329,7 @@ bool CLR_DBG_Debugger::Monitor_DeploymentMap(WP_Message *msg)
 {
     (void)msg;
 
-    WP_ReplyToCommand(msg, true, false, NULL, 0);
+    WP_ReplyToCommand(msg, true, false, nullptr, 0);
 
     return true;
 }
@@ -1142,241 +1342,170 @@ bool CLR_DBG_Debugger::Monitor_QueryConfiguration(WP_Message *message)
 #if CONFIG_NF_FEATURE_HAS_CONFIG_BLOCK
 
     Monitor_QueryConfiguration_Command *cmd = (Monitor_QueryConfiguration_Command *)message->m_payload;
-    int size = 0;
-    int sizeOfBlock = 0;
+    uint32_t sizeOfBlock;
+    uint8_t *configurationBlock;
+    bool found;
 
-    HAL_Configuration_NetworkInterface *configNetworkInterface;
-    HAL_Configuration_Wireless80211 *configWireless80211NetworkInterface;
-    HAL_Configuration_WirelessAP *configWirelessAPNetworkInterface;
-    HAL_Configuration_X509CaRootBundle *x509Certificate;
-    HAL_Configuration_X509DeviceCertificate *x509DeviceCertificate;
-
+    ///////////////////////////////////////////////////////////////////////////////////////
+    // certificates (and the private keys in the device certificates) can't be read back //
+    ///////////////////////////////////////////////////////////////////////////////////////
     switch ((DeviceConfigurationOption)cmd->Configuration)
     {
         case DeviceConfigurationOption_Network:
-
-            configNetworkInterface =
-                (HAL_Configuration_NetworkInterface *)platform_malloc(sizeof(HAL_Configuration_NetworkInterface));
-
-            // check allocation
-            if (configNetworkInterface != NULL)
-            {
-
-                memset(configNetworkInterface, 0, sizeof(HAL_Configuration_NetworkInterface));
-
-                if (ConfigurationManager_GetConfigurationBlock(
-                        configNetworkInterface,
-                        (DeviceConfigurationOption)cmd->Configuration,
-                        cmd->BlockIndex) == true)
-                {
-                    size = sizeof(HAL_Configuration_NetworkInterface);
-
-                    WP_ReplyToCommand(message, true, false, (uint8_t *)configNetworkInterface, size);
-                }
-
-                platform_free(configNetworkInterface);
-
-                // done here
-                return true;
-            }
+            sizeOfBlock = sizeof(HAL_Configuration_NetworkInterface);
             break;
 
         case DeviceConfigurationOption_Wireless80211Network:
-
-            configWireless80211NetworkInterface =
-                (HAL_Configuration_Wireless80211 *)platform_malloc(sizeof(HAL_Configuration_Wireless80211));
-
-            // check allocation
-            if (configWireless80211NetworkInterface != NULL)
-            {
-                memset(configWireless80211NetworkInterface, 0, sizeof(HAL_Configuration_Wireless80211));
-
-                if (ConfigurationManager_GetConfigurationBlock(
-                        configWireless80211NetworkInterface,
-                        (DeviceConfigurationOption)cmd->Configuration,
-                        cmd->BlockIndex) == true)
-                {
-                    size = sizeof(HAL_Configuration_Wireless80211);
-
-                    WP_ReplyToCommand(message, true, false, (uint8_t *)configWireless80211NetworkInterface, size);
-                }
-
-                platform_free(configWireless80211NetworkInterface);
-
-                // done here
-                return true;
-            }
-            break;
-
-        case DeviceConfigurationOption_X509CaRootBundle:
-
-            // check if cert store is empty OR request index doesn't exist
-            // (mind the zero based index)
-            if (g_TargetConfiguration.CertificateStore->Count == 0 ||
-                g_TargetConfiguration.CertificateStore->Count < cmd->BlockIndex + 1)
-            {
-                // we are done here, just send an empty reply
-                return true;
-            }
-            else
-            {
-                // because X509 certificate has a variable length need to compute the block size in two steps
-                sizeOfBlock = offsetof(HAL_Configuration_X509CaRootBundle, Certificate);
-                sizeOfBlock += g_TargetConfiguration.CertificateStore->Certificates[cmd->BlockIndex]->CertificateSize;
-
-                x509Certificate = (HAL_Configuration_X509CaRootBundle *)platform_malloc(sizeOfBlock);
-
-                // check allocation
-                if (x509Certificate != NULL)
-                {
-                    memset(x509Certificate, 0, sizeof(sizeOfBlock));
-
-                    if (ConfigurationManager_GetConfigurationBlock(
-                            x509Certificate,
-                            (DeviceConfigurationOption)cmd->Configuration,
-                            cmd->BlockIndex) == true)
-                    {
-                        size = sizeOfBlock;
-
-                        WP_ReplyToCommand(message, true, false, (uint8_t *)x509Certificate, size);
-                    }
-
-                    platform_free(x509Certificate);
-
-                    // done here
-                    return true;
-                }
-            }
-
-            break;
-
-        case DeviceConfigurationOption_X509DeviceCertificates:
-
-            // check if device cert store is empty OR request index doesn't exist
-            // (mind the zero based index)
-            if (g_TargetConfiguration.DeviceCertificates->Count == 0 ||
-                g_TargetConfiguration.DeviceCertificates->Count < cmd->BlockIndex + 1)
-            {
-                // we are done here, just send an empty reply
-                return true;
-            }
-            else
-            {
-                // because X509 certificate has a variable length need to compute the block size in two steps
-                sizeOfBlock = offsetof(HAL_Configuration_X509DeviceCertificate, Certificate);
-                sizeOfBlock += g_TargetConfiguration.DeviceCertificates->Certificates[cmd->BlockIndex]->CertificateSize;
-
-                x509DeviceCertificate = (HAL_Configuration_X509DeviceCertificate *)platform_malloc(sizeOfBlock);
-                memset(x509DeviceCertificate, 0, sizeof(sizeOfBlock));
-
-                if (ConfigurationManager_GetConfigurationBlock(
-                        x509DeviceCertificate,
-                        (DeviceConfigurationOption)cmd->Configuration,
-                        cmd->BlockIndex) == true)
-                {
-                    size = sizeOfBlock;
-
-                    WP_ReplyToCommand(message, true, false, (uint8_t *)x509DeviceCertificate, size);
-                }
-
-                platform_free(x509DeviceCertificate);
-
-                // done here
-                return true;
-            }
-
+            sizeOfBlock = sizeof(HAL_Configuration_Wireless80211);
             break;
 
         case DeviceConfigurationOption_WirelessNetworkAP:
-
-            configWirelessAPNetworkInterface =
-                (HAL_Configuration_WirelessAP *)platform_malloc(sizeof(HAL_Configuration_WirelessAP));
-
-            // check allocation
-            if (configWirelessAPNetworkInterface != NULL)
-            {
-                memset(configWirelessAPNetworkInterface, 0, sizeof(HAL_Configuration_WirelessAP));
-
-                if (ConfigurationManager_GetConfigurationBlock(
-                        configWirelessAPNetworkInterface,
-                        (DeviceConfigurationOption)cmd->Configuration,
-                        cmd->BlockIndex) == true)
-                {
-                    size = sizeof(HAL_Configuration_WirelessAP);
-
-                    WP_ReplyToCommand(message, true, false, (uint8_t *)configWirelessAPNetworkInterface, size);
-                }
-
-                platform_free(configWirelessAPNetworkInterface);
-
-                // done here
-                return true;
-            }
-
+            sizeOfBlock = sizeof(HAL_Configuration_WirelessAP);
             break;
 
         default:
-            break;
+            return false;
     }
+
+    configurationBlock = (uint8_t *)platform_malloc(sizeOfBlock);
+
+    if (configurationBlock == nullptr)
+    {
+        return false;
+    }
+
+    memset(configurationBlock, 0, sizeOfBlock);
+
+    found = ConfigurationManager_GetConfigurationBlock(
+        configurationBlock,
+        (DeviceConfigurationOption)cmd->Configuration,
+        cmd->BlockIndex);
+
+    if (found)
+    {
+        //////////////////////////////////
+        // passwords can't be read back //
+        //////////////////////////////////
+        if ((DeviceConfigurationOption)cmd->Configuration == DeviceConfigurationOption_Wireless80211Network)
+        {
+            memset(
+                ((HAL_Configuration_Wireless80211 *)configurationBlock)->Password,
+                0,
+                sizeof(((HAL_Configuration_Wireless80211 *)configurationBlock)->Password));
+        }
+        else if ((DeviceConfigurationOption)cmd->Configuration == DeviceConfigurationOption_WirelessNetworkAP)
+        {
+            memset(
+                ((HAL_Configuration_WirelessAP *)configurationBlock)->Password,
+                0,
+                sizeof(((HAL_Configuration_WirelessAP *)configurationBlock)->Password));
+        }
+
+        WP_ReplyToCommand(message, true, false, configurationBlock, sizeOfBlock);
+    }
+
+    // clear the block, it may hold a password
+    memset(configurationBlock, 0, sizeOfBlock);
+    platform_free(configurationBlock);
+
+    return found;
 
 #else
 
     (void)message;
-
-#endif // CONFIG_NF_FEATURE_HAS_CONFIG_BLOCK
 
     // got here, something wrong
     return false;
+
+#endif // CONFIG_NF_FEATURE_HAS_CONFIG_BLOCK
 }
 
-bool CLR_DBG_Debugger::Monitor_UpdateConfiguration(WP_Message *message)
+bool CLR_DBG_Debugger::Monitor_ConfigurationInfo(WP_Message *message)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    // include handling of configuration block only if feature is available
-#if CONFIG_NF_FEATURE_HAS_CONFIG_BLOCK
+    Monitor_ConfigurationInfo_Reply cmdReply;
+    HAL_ConfigurationBlockInfo blockInfo;
+    uint32_t totalSize;
+    uint32_t freeSize;
+    uint32_t flags;
 
-    Monitor_UpdateConfiguration_Command *cmd = (Monitor_UpdateConfiguration_Command *)message->m_payload;
-    Monitor_UpdateConfiguration_Reply cmdReply;
+    memset(&cmdReply, 0, sizeof(cmdReply));
 
-    switch ((DeviceConfigurationOption)cmd->Configuration)
+    cmdReply.Version = CONFIGURATION_STORAGE_API_VERSION;
+
+    ConfigurationManager_GetStorageInfo(&totalSize, &freeSize, &flags);
+
+    cmdReply.TotalSize = totalSize;
+    cmdReply.FreeSize = freeSize;
+    cmdReply.Flags = flags;
+
+    cmdReply.BlockInfoCount = MONITOR_CONFIGURATION_INFO_BLOCK_TYPES;
+
+    for (uint32_t i = 0; i < MONITOR_CONFIGURATION_INFO_BLOCK_TYPES; i++)
     {
-        case DeviceConfigurationOption_Network:
-        case DeviceConfigurationOption_Wireless80211Network:
-        case DeviceConfigurationOption_WirelessNetworkAP:
-        case DeviceConfigurationOption_X509CaRootBundle:
-        case DeviceConfigurationOption_X509DeviceCertificates:
-        case DeviceConfigurationOption_All:
-            if (ConfigurationManager_StoreConfigurationBlock(
-                    cmd->Data,
-                    (DeviceConfigurationOption)cmd->Configuration,
-                    cmd->BlockIndex,
-                    cmd->Length,
-                    cmd->Offset,
-                    cmd->Done) == true)
-            {
-                cmdReply.ErrorCode = 0;
-            }
-            else
-            {
-                cmdReply.ErrorCode = 100;
-            }
-            break;
+        DeviceConfigurationOption configuration = (DeviceConfigurationOption)(i + 1);
 
-        default:
-            cmdReply.ErrorCode = 10;
+        ConfigurationManager_GetBlockInfo(configuration, &blockInfo);
+
+        cmdReply.Blocks[i].Configuration = (uint8_t)configuration;
+        cmdReply.Blocks[i].Count = (uint8_t)ConfigurationManager_GetBlockCount(configuration);
+        cmdReply.Blocks[i].MaxCount = blockInfo.MaxCount;
+        cmdReply.Blocks[i].Flags = blockInfo.Flags;
+        cmdReply.Blocks[i].MaxBlockSize = blockInfo.MaxBlockSize;
     }
 
-    WP_ReplyToCommand(message, true, false, (uint8_t *)&cmdReply, sizeof(Monitor_UpdateConfiguration_Reply));
+    WP_ReplyToCommand(message, true, false, &cmdReply, sizeof(cmdReply));
 
     return true;
+}
 
-#else
+bool CLR_DBG_Debugger::Monitor_ConfigurationOperation(WP_Message *message)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
 
-    (void)message;
-    return false;
+    Monitor_ConfigurationOperation_Command *cmd = (Monitor_ConfigurationOperation_Command *)message->m_payload;
+    Monitor_ConfigurationOperation_Reply cmdReply;
+    uint32_t blockIndex;
+    uint32_t id;
+    uint32_t count;
 
+    // sanity check
+    if (message->m_header.m_size < offsetof(Monitor_ConfigurationOperation_Command, Data) ||
+        cmd->Length > message->m_header.m_size - offsetof(Monitor_ConfigurationOperation_Command, Data))
+    {
+        return false;
+    }
+
+    cmdReply.ErrorCode = ConfigurationManager_ProcessConfigurationOperationChunk(
+        (ConfigurationOperation)cmd->Operation,
+        (DeviceConfigurationOption)cmd->Configuration,
+        cmd->BlockIndex,
+        cmd->Flags,
+        cmd->TotalLength,
+        cmd->Offset,
+        cmd->Data,
+        cmd->Length,
+        &blockIndex,
+        &id,
+        &count);
+
+    cmdReply.BlockIndex = blockIndex;
+    cmdReply.Id = id;
+    cmdReply.Count = count;
+
+#if CONFIG_NF_WP_CHANNEL_NETWORK
+    if (cmd->Configuration == DeviceConfigurationOption_WPAuthToken &&
+        cmdReply.ErrorCode == ConfigurationOperationError_Success)
+    {
+        // the authentication token changed, it applies from now on
+        WP_Network_ReloadAuthToken();
+    }
 #endif
+
+    WP_ReplyToCommand(message, true, false, &cmdReply, sizeof(cmdReply));
+
+    return true;
 }
 
 bool CLR_DBG_Debugger::Monitor_StorageOperation(WP_Message *message)
@@ -1388,7 +1517,7 @@ bool CLR_DBG_Debugger::Monitor_StorageOperation(WP_Message *message)
     Monitor_StorageOperation_Command *cmd = (Monitor_StorageOperation_Command *)message->m_payload;
     Monitor_StorageOperation_Reply cmdReply;
 
-    cmdReply.ErrorCode = HAL_StorageOperation(cmd->Operation, cmd->NameLength, cmd->DataLength, cmd->Offset, cmd->Data);
+    cmdReply.ErrorCode = HAL_StorageOperation(cmd->Operation, cmd->DataLength, cmd->Offset, cmd->Data);
 
     WP_ReplyToCommand(message, true, false, &cmdReply, sizeof(cmdReply));
 
@@ -1419,8 +1548,7 @@ bool CLR_DBG_Debugger::Debugging_Execution_ChangeConditions(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Execution_ChangeConditions *cmd =
-        (CLR_DBG_Commands::Debugging_Execution_ChangeConditions *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Execution_ChangeConditions *)msg->m_payload;
 
     // save current value
     int32_t newConditions = g_CLR_RT_ExecutionEngine.m_iDebugger_Conditions;
@@ -1450,10 +1578,16 @@ bool CLR_DBG_Debugger::Debugging_Execution_ChangeConditions(WP_Message *msg)
         // update conditions
         g_CLR_RT_ExecutionEngine.m_iDebugger_Conditions = newConditions;
 
-#ifdef VIRTTUAL_DEVICE
+#if CONFIG_NF_FEATURE_HAS_MCUBOOT
+        // a debug session would be cut short by the deployment confirmation watchdog
+        if (newConditions & CLR_RT_ExecutionEngine::c_fDebugger_SourceLevelDebugging)
+        {
+            nf_mcuboot_deploy_watchdog_cancel();
+        }
+#endif
+
         // fire event with update on debugger activity
         ::Events_Set(SYSTEM_EVENT_FLAG_DEBUGGER_ACTIVITY);
-#endif // VIRTTUAL_DEVICE
     }
 
     return true;
@@ -1476,15 +1610,15 @@ static void GetClrReleaseInfo(CLR_DBG_Commands::Debugging_Execution_QueryCLRCapa
         PLATFORMNAMESTRING,
         ARRAYSIZE(PLATFORMNAMESTRING));
 
-    if (g_CLR_RT_TypeSystem.m_assemblyMscorlib && g_CLR_RT_TypeSystem.m_assemblyMscorlib->m_header)
+    if (g_CLR_RT_TypeSystem.m_assemblyMscorlib && g_CLR_RT_TypeSystem.m_assemblyMscorlib->header)
     {
-        const CLR_RECORD_VERSION *mscorlibVer = &(g_CLR_RT_TypeSystem.m_assemblyMscorlib->m_header->version);
+        const CLR_RECORD_VERSION *mscorlibVer = &(g_CLR_RT_TypeSystem.m_assemblyMscorlib->header->version);
         NFVersion::Init(
             clrInfo.m_TargetFrameworkVersion,
-            mscorlibVer->iMajorVersion,
-            mscorlibVer->iMinorVersion,
-            mscorlibVer->iBuildNumber,
-            mscorlibVer->iRevisionNumber);
+            mscorlibVer->majorVersion,
+            mscorlibVer->minorVersion,
+            mscorlibVer->buildNumber,
+            mscorlibVer->revisionNumber);
     }
     else
     {
@@ -1520,7 +1654,7 @@ static bool GetInteropNativeAssemblies(uint8_t *&data, uint32_t *size, uint32_t 
     data = (uint8_t *)platform_malloc(*size);
 
     // check for malloc failure
-    if (data == NULL)
+    if (data == nullptr)
     {
         return false;
     }
@@ -1529,7 +1663,7 @@ static bool GetInteropNativeAssemblies(uint8_t *&data, uint32_t *size, uint32_t 
     interopNativeAssemblies = (CLR_DBG_Commands::Debugging_Execution_QueryCLRCapabilities::NativeAssemblyDetails *)data;
 
     // clear buffer memory
-    memset(interopNativeAssemblies, 0, (uint32_t)*size);
+    memset(interopNativeAssemblies, 0, *size);
 
     // fill the array
     for (uint32_t i = 0; i < g_CLR_InteropAssembliesCount; i++)
@@ -1537,18 +1671,11 @@ static bool GetInteropNativeAssemblies(uint8_t *&data, uint32_t *size, uint32_t 
         // check if the assembly at this position it's on the requested range
         if (i >= startIndex && i < (startIndex + count))
         {
-            interopNativeAssemblies[index].CheckSum = g_CLR_InteropAssembliesNativeData[i]->m_checkSum;
+            interopNativeAssemblies[index].ContractHash = g_CLR_InteropAssembliesNativeData[i]->m_contractHash;
             hal_strcpy_s(
                 (char *)interopNativeAssemblies[index].AssemblyName,
                 ARRAYSIZE(interopNativeAssemblies[index].AssemblyName),
                 g_CLR_InteropAssembliesNativeData[i]->m_szAssemblyName);
-
-            NFVersion::Init(
-                interopNativeAssemblies[index].Version,
-                g_CLR_InteropAssembliesNativeData[i]->m_Version.iMajorVersion,
-                g_CLR_InteropAssembliesNativeData[i]->m_Version.iMinorVersion,
-                g_CLR_InteropAssembliesNativeData[i]->m_Version.iBuildNumber,
-                g_CLR_InteropAssembliesNativeData[i]->m_Version.iRevisionNumber);
 
             index++;
         }
@@ -1563,13 +1690,12 @@ bool CLR_DBG_Debugger::Debugging_Execution_QueryCLRCapabilities(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Execution_QueryCLRCapabilities *cmd =
-        (CLR_DBG_Commands::Debugging_Execution_QueryCLRCapabilities *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Execution_QueryCLRCapabilities *)msg->m_payload;
 
     CLR_DBG_Commands::Debugging_Execution_QueryCLRCapabilities::ReplyUnion reply;
     reply.u_capsFlags = 0;
 
-    CLR_UINT8 *data = NULL;
+    CLR_UINT8 *data = nullptr;
     uint32_t size = 0;
     bool fSuccess = true;
     bool freeAllocFlag = false;
@@ -1644,11 +1770,13 @@ bool CLR_DBG_Debugger::Debugging_Execution_QueryCLRCapabilities(WP_Message *msg)
                     c_CapabilityFlags_ConfigBlockRequiresErase;
             }
 
+#if CONFIG_NF_TARGET_HAS_NANOBOOTER
             if (::Target_HasNanoBooter())
             {
                 reply.u_capsFlags |=
                     CLR_DBG_Commands::Debugging_Execution_QueryCLRCapabilities::c_CapabilityFlags_HasNanoBooter;
             }
+#endif
 
             if (::Target_CanChangeMacAddress())
             {
@@ -1767,7 +1895,7 @@ bool CLR_DBG_Debugger::Debugging_Execution_QueryCLRCapabilities(WP_Message *msg)
     WP_ReplyToCommand(msg, fSuccess, false, data, size);
 
     // check if we need to free data pointer
-    if (freeAllocFlag && data != NULL)
+    if (freeAllocFlag && data != nullptr)
     {
         platform_free(data);
     }
@@ -1798,7 +1926,7 @@ bool CLR_DBG_Debugger::Debugging_Execution_Allocate(WP_Message *msg)
 bool CLR_DBG_Debugger::Debugging_UpgradeToSsl(WP_Message *msg)
 {
 
-    CLR_DBG_Commands::Debugging_UpgradeToSsl *cmd = (CLR_DBG_Commands::Debugging_UpgradeToSsl *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_UpgradeToSsl *)msg->m_payload;
     CLR_DBG_Commands::Debugging_UpgradeToSsl::Reply reply;
 
     if (!DebuggerPort_IsSslSupported(HalSystemConfig.DebuggerPort))
@@ -1810,7 +1938,7 @@ bool CLR_DBG_Debugger::Debugging_UpgradeToSsl(WP_Message *msg)
 
     WP_ReplyToCommand(msg, true, true, &reply, sizeof(CLR_DBG_Commands::Debugging_UpgradeToSsl::Reply));
 
-    Events_WaitForEvents(0, 300);
+    PLATFORM_DELAY(300);
 
     return true == DebuggerPort_UpgradeToSsl(HalSystemConfig.DebuggerPort, cmd->m_flags);
 }
@@ -1826,10 +1954,14 @@ static bool FillValues(
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
     if (!ptr)
+    {
         return true;
+    }
 
     if (!array || num == 0)
+    {
         return false;
+    }
 
     CLR_DBG_Commands::Debugging_Value *dst = array++;
     num--;
@@ -1837,14 +1969,14 @@ static bool FillValues(
 
     memset(dst, 0, sizeof(*dst));
 
-    dst->m_referenceID = (CLR_UINT32)((reference != NULL) ? reference : ptr);
+    dst->m_referenceID = HeapBlockToHandle((reference != nullptr) ? reference : ptr);
     dst->m_dt = ptr->DataType();
     dst->m_flags = ptr->DataFlags();
     dst->m_size = ptr->DataSize();
 
-    if (pTD != NULL)
+    if (pTD != nullptr)
     {
-        dst->m_td.m_data = pTD->m_data;
+        dst->m_td.data = pTD->data;
     }
     else if (SUCCEEDED(desc.InitializeFromObject(*ptr)))
     {
@@ -1881,9 +2013,9 @@ static bool FillValues(
         {
             const char *text = ptr->StringText();
 
-            if (text != NULL)
+            if (text != nullptr)
             {
-                dst->m_charsInString = (CLR_UINT32)text;
+                dst->m_charsInString = (CLR_UINT32)(uintptr_t)text;
                 dst->m_bytesInString = (CLR_UINT32)hal_strlen_s(text);
 
                 hal_strncpy_s(
@@ -1904,20 +2036,32 @@ static bool FillValues(
 
         case DATATYPE_OBJECT:
         case DATATYPE_BYREF:
-            return FillValues(ptr->Dereference(), array, num, NULL, pTD);
+            return FillValues(ptr->Dereference(), array, num, nullptr, pTD);
 
         case DATATYPE_CLASS:
         case DATATYPE_VALUETYPE:
             dst->m_td = ptr->ObjectCls();
+
+            if (ptr->IsAGenericInstance())
+            {
+                dst->m_ts = ptr->ObjectGenericType();
+
+                // The debugger only knows TypeSpec rows.
+                if (dst->m_ts.IsRuntime())
+                {
+                    CLR_RT_GenericInstance *instance = CLR_RT_TypeSystem::GetGenericInstance(dst->m_ts);
+                    dst->m_ts.data = instance != nullptr ? instance->m_origin.data : 0;
+                }
+            }
             break;
 
         case DATATYPE_SZARRAY:
         {
-            CLR_RT_HeapBlock_Array *ptr2 = (CLR_RT_HeapBlock_Array *)ptr;
+            CLR_RT_HeapBlock_Array const *ptr2 = (CLR_RT_HeapBlock_Array *)ptr;
 
             dst->m_array_numOfElements = ptr2->m_numOfElements;
-            dst->m_array_depth = ptr2->ReflectionDataConst().m_levels;
-            dst->m_array_typeIndex = ptr2->ReflectionDataConst().m_data.m_type;
+            dst->m_array_depth = ptr2->ReflectionDataConst().levels;
+            dst->m_array_typeIndex = ptr2->ReflectionDataConst().data.type;
         }
         break;
 
@@ -1927,7 +2071,7 @@ static bool FillValues(
             break;
 
         case DATATYPE_ARRAY_BYREF:
-            dst->m_arrayref_referenceID = (CLR_UINT32)ptr->Array();
+            dst->m_arrayref_referenceID = HeapBlockToHandle(ptr->Array());
             dst->m_arrayref_index = ptr->ArrayIndex();
 
             break;
@@ -1969,6 +2113,10 @@ static bool FillValues(
 #endif
 
             break;
+        default:
+            return false;
+
+            break;
     }
 
     return true;
@@ -1991,7 +2139,7 @@ bool CLR_DBG_Debugger::GetValue(
         return true;
     }
 
-    WP_ReplyToCommand(msg, false, false, NULL, 0);
+    WP_ReplyToCommand(msg, false, false, nullptr, 0);
 
     return false;
 }
@@ -2012,7 +2160,7 @@ bool CLR_DBG_Debugger::Debugging_Execution_SetCurrentAppDomain(WP_Message *msg)
         g_CLR_RT_ExecutionEngine.SetCurrentAppDomain(appDomain);
     }
 
-    WP_ReplyToCommand(msg, appDomain != NULL, false, NULL, 0);
+    WP_ReplyToCommand(msg, appDomain != nullptr, false, nullptr, 0);
 
     return true;
 #else
@@ -2025,14 +2173,13 @@ bool CLR_DBG_Debugger::Debugging_Execution_Breakpoints(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Execution_Breakpoints *cmd =
-        (CLR_DBG_Commands::Debugging_Execution_Breakpoints *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Execution_Breakpoints *)msg->m_payload;
 
     g_CLR_RT_ExecutionEngine.InstallBreakpoints(
         cmd->m_data,
         (msg->m_header.m_size - sizeof(cmd->m_flags)) / sizeof(CLR_DBG_Commands::Debugging_Execution_BreakpointDef));
 
-    WP_ReplyToCommand(msg, true, false, NULL, 0);
+    WP_ReplyToCommand(msg, true, false, nullptr, 0);
 
     return true;
 }
@@ -2055,17 +2202,17 @@ bool CLR_DBG_Debugger::Debugging_Execution_BreakpointStatus(WP_Message *msg)
 
 //--//
 
-CLR_RT_Assembly *CLR_DBG_Debugger::IsGoodAssembly(CLR_IDX idxAssm)
+CLR_RT_Assembly *CLR_DBG_Debugger::IsGoodAssembly(CLR_INDEX indexAssm)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
     NANOCLR_FOREACH_ASSEMBLY(g_CLR_RT_TypeSystem)
     {
-        if (pASSM->m_idx == idxAssm)
+        if (pASSM->assemblyIndex == indexAssm)
             return pASSM;
     }
     NANOCLR_FOREACH_ASSEMBLY_END();
 
-    return NULL;
+    return nullptr;
 }
 
 bool CLR_DBG_Debugger::CheckTypeDef(const CLR_RT_TypeDef_Index &td, CLR_RT_TypeDef_Instance &inst)
@@ -2073,7 +2220,7 @@ bool CLR_DBG_Debugger::CheckTypeDef(const CLR_RT_TypeDef_Index &td, CLR_RT_TypeD
     NATIVE_PROFILE_CLR_DEBUGGER();
     CLR_RT_Assembly *assm = IsGoodAssembly(td.Assembly());
 
-    if (assm && td.Type() < assm->m_pTablesSize[TBL_TypeDef])
+    if (assm && td.Type() < assm->tablesSize[TBL_TypeDef])
     {
         return inst.InitializeFromIndex(td);
     }
@@ -2086,7 +2233,7 @@ bool CLR_DBG_Debugger::CheckFieldDef(const CLR_RT_FieldDef_Index &fd, CLR_RT_Fie
     NATIVE_PROFILE_CLR_DEBUGGER();
     CLR_RT_Assembly *assm = IsGoodAssembly(fd.Assembly());
 
-    if (assm && fd.Field() < assm->m_pTablesSize[TBL_FieldDef])
+    if (assm && fd.Field() < assm->tablesSize[TBL_FieldDef])
     {
         return inst.InitializeFromIndex(fd);
     }
@@ -2099,7 +2246,7 @@ bool CLR_DBG_Debugger::CheckMethodDef(const CLR_RT_MethodDef_Index &md, CLR_RT_M
     NATIVE_PROFILE_CLR_DEBUGGER();
     CLR_RT_Assembly *assm = IsGoodAssembly(md.Assembly());
 
-    if (assm && md.Method() < assm->m_pTablesSize[TBL_MethodDef])
+    if (assm && md.Method() < assm->tablesSize[TBL_MethodDef])
     {
         return inst.InitializeFromIndex(md);
     }
@@ -2135,25 +2282,84 @@ CLR_RT_StackFrame *CLR_DBG_Debugger::CheckStackFrame(CLR_INT32 pid, CLR_UINT32 d
         NANOCLR_FOREACH_NODE_END();
     }
 
-    return NULL;
+    return nullptr;
 }
 
 //--//
 
-static HRESULT Debugging_Thread_Create_Helper(CLR_RT_MethodDef_Index &md, CLR_RT_Thread *&th, CLR_INT32 pid)
+static HRESULT InitializeGenericArgument(
+    CLR_RT_HeapBlock &ref,
+    const CLR_RT_SignatureParser::Element &element,
+    const CLR_RT_TypeSpec_Index &typeSpec,
+    const CLR_RT_MethodSpec_Index &methodSpec)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+    NANOCLR_HEADER();
+
+    CLR_RT_SignatureParser argument;
+    CLR_RT_SignatureParser::Element res;
+    CLR_RT_TypeDef_Instance inst{};
+    NanoCLRDataType dt = DATATYPE_OBJECT;
+
+    if (!CLR_RT_TypeSystem::PositionAtParameterArgument(element, &typeSpec, &methodSpec, argument))
+    {
+        NANOCLR_SET_AND_LEAVE(CLR_E_WRONG_TYPE);
+    }
+
+    NANOCLR_CHECK_HRESULT(argument.AdvanceParameter(res));
+
+    if (element.Levels == 0 && res.Levels == 0)
+    {
+        if (!inst.InitializeFromIndex(res.Class))
+        {
+            NANOCLR_SET_AND_LEAVE(CLR_E_WRONG_TYPE);
+        }
+
+        dt = (NanoCLRDataType)inst.target->dataType;
+
+        if (dt == DATATYPE_VALUETYPE)
+        {
+            if (inst.target->genericParamCount > 0)
+            {
+                NANOCLR_SET_AND_LEAVE(CLR_E_NOT_SUPPORTED);
+            }
+
+            NANOCLR_SET_AND_LEAVE(g_CLR_RT_ExecutionEngine.NewObject(ref, inst));
+        }
+
+        if (c_CLR_RT_DataTypeLookup[dt].m_flags & CLR_RT_DataTypeLookup::c_Reference)
+        {
+            dt = DATATYPE_OBJECT;
+        }
+    }
+
+    ref.SetDataId(CLR_RT_HEAPBLOCK_RAW_ID(dt, CLR_RT_HeapBlock::HB_Alive, 1));
+    ref.ClearData();
+
+    NANOCLR_NOCLEANUP();
+}
+
+static HRESULT Debugging_Thread_Create_Helper(
+    CLR_RT_MethodDef_Index &md,
+    CLR_RT_Thread *&th,
+    CLR_INT32 pid,
+    const CLR_RT_TypeSpec_Index &typeSpec,
+    const CLR_RT_MethodSpec_Index &methodSpec)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
     NANOCLR_HEADER();
 
     CLR_RT_HeapBlock ref;
-    ref.SetObjectReference(NULL);
+    ref.SetObjectReference(nullptr);
     CLR_RT_ProtectFromGC gc(ref);
+    CLR_RT_Thread *realThread = (pid != 0) ? CLR_DBG_Debugger::GetThreadFromPid(pid) : nullptr;
 
-    CLR_RT_Thread *realThread = (pid != 0) ? CLR_DBG_Debugger::GetThreadFromPid(pid) : NULL;
+    th = nullptr;
 
-    th = NULL;
+    NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_Delegate::CreateInstance(ref, md, nullptr));
 
-    NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_Delegate::CreateInstance(ref, md, NULL));
+    ref.DereferenceDelegate()->m_genericTypeSpec = typeSpec;
+    ref.DereferenceDelegate()->m_genericMethodSpec = methodSpec;
 
     NANOCLR_CHECK_HRESULT(
         g_CLR_RT_ExecutionEngine.NewThread(th, ref.DereferenceDelegate(), ThreadPriority::Highest, -1));
@@ -2165,19 +2371,19 @@ static HRESULT Debugging_Thread_Create_Helper(CLR_RT_MethodDef_Index &md, CLR_RT
 
     {
         CLR_RT_StackFrame *stack = th->CurrentFrame();
-        const CLR_RECORD_METHODDEF *target = stack->m_call.m_target;
-        CLR_UINT8 numArgs = target->numArgs;
+        const CLR_RECORD_METHODDEF *target = stack->m_call.target;
+        CLR_UINT8 numArgs = target->argumentsCount;
 
         if (numArgs)
         {
             CLR_RT_SignatureParser parser{};
-            parser.Initialize_MethodSignature(stack->m_call.m_assm, target);
+            parser.Initialize_MethodSignature(&stack->m_call);
             CLR_RT_SignatureParser::Element res;
             CLR_RT_HeapBlock *args = stack->m_arguments;
 
-            if (parser.m_flags & PIMAGE_CEE_CS_CALLCONV_HASTHIS)
+            if (parser.Flags & PIMAGE_CEE_CS_CALLCONV_HASTHIS)
             {
-                args->SetObjectReference(NULL);
+                args->SetObjectReference(nullptr);
 
                 numArgs--;
                 args++;
@@ -2186,7 +2392,7 @@ static HRESULT Debugging_Thread_Create_Helper(CLR_RT_MethodDef_Index &md, CLR_RT
             //
             // Skip return value.
             //
-            NANOCLR_CHECK_HRESULT(parser.Advance(res));
+            NANOCLR_CHECK_HRESULT(parser.AdvanceParameter(res));
 
             //
             // None of the arguments can be ByRef.
@@ -2196,9 +2402,9 @@ static HRESULT Debugging_Thread_Create_Helper(CLR_RT_MethodDef_Index &md, CLR_RT
 
                 for (; parser2.Available() > 0;)
                 {
-                    NANOCLR_CHECK_HRESULT(parser2.Advance(res));
+                    NANOCLR_CHECK_HRESULT(parser2.AdvanceParameter(res));
 
-                    if (res.m_fByRef)
+                    if (res.IsByRef)
                     {
                         NANOCLR_SET_AND_LEAVE(CLR_E_WRONG_TYPE);
                     }
@@ -2207,7 +2413,29 @@ static HRESULT Debugging_Thread_Create_Helper(CLR_RT_MethodDef_Index &md, CLR_RT
 
             for (CLR_UINT8 i = 0; i < numArgs; i++, args++)
             {
-                NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.InitializeReference(*args, parser));
+                CLR_RT_SignatureParser argument = parser;
+
+                CLR_RT_SignatureParser peek = parser;
+
+                NANOCLR_CHECK_HRESULT(peek.Advance(res));
+
+                if (res.DataType == DATATYPE_VAR || res.DataType == DATATYPE_MVAR)
+                {
+                    NANOCLR_CHECK_HRESULT(InitializeGenericArgument(*args, res, typeSpec, methodSpec));
+                }
+                else
+                {
+                    CLR_RT_TypeSpec_Instance owner{};
+
+                    owner.InitializeFromIndex(typeSpec);
+
+                    NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.InitializeReference(
+                        *args,
+                        argument,
+                        NANOCLR_INDEX_IS_VALID(typeSpec) ? &owner : nullptr));
+                }
+
+                NANOCLR_CHECK_HRESULT(parser.AdvanceParameter(res));
             }
         }
     }
@@ -2219,7 +2447,7 @@ static HRESULT Debugging_Thread_Create_Helper(CLR_RT_MethodDef_Index &md, CLR_RT
         if (th)
         {
             th->Terminate();
-            th = NULL;
+            th = nullptr;
         }
     }
 
@@ -2234,7 +2462,12 @@ bool CLR_DBG_Debugger::Debugging_Thread_CreateEx(WP_Message *msg)
     CLR_DBG_Commands::Debugging_Thread_CreateEx::Reply cmdReply;
     CLR_RT_Thread *th;
 
-    if (SUCCEEDED(Debugging_Thread_Create_Helper(cmd->m_md, th, cmd->m_pid)))
+    CLR_RT_TypeSpec_Index typeSpec;
+    CLR_RT_MethodSpec_Index methodSpec;
+    typeSpec.Clear();
+    methodSpec.Clear();
+
+    if (SUCCEEDED(Debugging_Thread_Create_Helper(cmd->m_md, th, cmd->m_pid, typeSpec, methodSpec)))
     {
         th->m_scratchPad = cmd->m_scratchPad;
 
@@ -2245,7 +2478,157 @@ bool CLR_DBG_Debugger::Debugging_Thread_CreateEx(WP_Message *msg)
         cmdReply.m_pid = -1;
     }
 
+    ::Events_Set(SYSTEM_EVENT_FLAG_DEBUGGER_ACTIVITY);
+
     WP_ReplyToCommand(msg, true, false, &cmdReply, sizeof(CLR_DBG_Commands::Debugging_Thread_CreateEx::Reply));
+
+    return true;
+}
+
+bool CLR_DBG_Debugger::CheckTypeNodes(const CLR_RT_GenericInstanceNode *nodes, int count, int trees)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    int pending = trees;
+
+    for (int i = 0; i < count; i++)
+    {
+        CLR_RT_TypeDef_Instance inst{};
+
+        if (pending <= 0 || nodes[i].DataType == DATATYPE_VAR || nodes[i].DataType == DATATYPE_MVAR ||
+            !g_CLR_DBG_Debugger->CheckTypeDef(nodes[i].Class, inst) ||
+            nodes[i].ArgCount != inst.target->genericParamCount)
+        {
+            return false;
+        }
+
+        pending += nodes[i].ArgCount - 1;
+    }
+
+    return pending == 0;
+}
+
+bool CLR_DBG_Debugger::FindClosedType(
+    const CLR_DBG_Commands::Debugging_Stack_GenericContext::Node *wireNodes,
+    CLR_UINT32 count,
+    const CLR_RT_TypeDef_Index &declaring,
+    CLR_RT_GenericInstance *&record)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    auto *nodes = (const CLR_RT_GenericInstanceNode *)wireNodes;
+
+    if (count == 0 || count > CLR_RT_GenericInstance::c_MaxNodes || nodes[0].Class.data != declaring.data ||
+        !CheckTypeNodes(nodes, count, 1))
+    {
+        return false;
+    }
+
+    record = CLR_RT_TypeSystem::FindOrCreateGenericInstanceByNodes(nodes, count);
+
+    return record != nullptr;
+}
+
+bool CLR_DBG_Debugger::FindMethodArguments(
+    const CLR_DBG_Commands::Debugging_Stack_GenericContext::Node *wireNodes,
+    CLR_UINT32 count,
+    CLR_UINT32 arguments,
+    CLR_RT_MethodSpec_Index &methodSpec)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    auto *source = (const CLR_RT_GenericInstanceNode *)wireNodes;
+    CLR_RT_GenericInstanceNode nodes[CLR_RT_GenericInstance::c_MaxNodes];
+
+    if (count == 0 || count >= CLR_RT_GenericInstance::c_MaxNodes || !CheckTypeNodes(source, count, arguments))
+    {
+        return false;
+    }
+
+    nodes[0].Class.Clear();
+    nodes[0].DataType = DATATYPE_VOID;
+    nodes[0].Levels = 0;
+    nodes[0].ArgCount = (CLR_UINT8)arguments;
+    nodes[0].Position = 0;
+    memcpy(&nodes[1], source, count * sizeof(CLR_RT_GenericInstanceNode));
+
+    CLR_RT_GenericInstance *record = CLR_RT_TypeSystem::FindOrCreateGenericInstanceByNodes(nodes, count + 1);
+
+    if (record == nullptr)
+    {
+        return false;
+    }
+
+    methodSpec.data = record->m_self.data;
+
+    return true;
+}
+
+static bool HasGenericNodes(const WP_Message *msg, size_t offset, CLR_UINT32 typeNodes, CLR_UINT32 methodNodes = 0)
+{
+    const CLR_UINT32 max = CLR_DBG_Commands::Debugging_Stack_GenericContext::c_MaxNodes;
+
+    return typeNodes <= max && methodNodes <= max - typeNodes &&
+           msg->m_header.m_size >=
+               offset + (typeNodes + methodNodes) * sizeof(CLR_DBG_Commands::Debugging_Stack_GenericContext::Node);
+}
+
+bool CLR_DBG_Debugger::Debugging_Thread_CreateGeneric(WP_Message *msg)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    auto *cmd = (CLR_DBG_Commands::Debugging_Thread_CreateGeneric *)msg->m_payload;
+    CLR_DBG_Commands::Debugging_Thread_CreateGeneric::Reply cmdReply;
+    CLR_RT_MethodDef_Instance inst{};
+    CLR_RT_TypeDef_Instance declaring{};
+    CLR_RT_TypeSpec_Index typeSpec;
+    CLR_RT_MethodSpec_Index methodSpec;
+    CLR_RT_Thread *th;
+    typeSpec.Clear();
+    methodSpec.Clear();
+
+    const size_t nodesOffset = offsetof(CLR_DBG_Commands::Debugging_Thread_CreateGeneric, m_nodes);
+
+    if (msg->m_header.m_size < nodesOffset || !HasGenericNodes(msg, nodesOffset, cmd->m_typeNodes, cmd->m_methodNodes))
+    {
+        return false;
+    }
+
+    cmdReply.m_pid = -1;
+
+    bool valid = g_CLR_DBG_Debugger->CheckMethodDef(cmd->m_md, inst) && declaring.InitializeFromMethod(inst);
+
+    if (valid && declaring.target->genericParamCount > 0)
+    {
+        CLR_RT_GenericInstance *record = nullptr;
+
+        valid = g_CLR_DBG_Debugger->FindClosedType(cmd->m_nodes, cmd->m_typeNodes, declaring, record);
+
+        if (valid)
+        {
+            typeSpec = record->m_self;
+        }
+    }
+
+    if (valid && inst.target->genericParamCount > 0)
+    {
+        valid = cmd->m_methodArguments == inst.target->genericParamCount && g_CLR_DBG_Debugger->FindMethodArguments(
+                                                                                &cmd->m_nodes[cmd->m_typeNodes],
+                                                                                cmd->m_methodNodes,
+                                                                                cmd->m_methodArguments,
+                                                                                methodSpec);
+    }
+
+    if (valid && SUCCEEDED(Debugging_Thread_Create_Helper(cmd->m_md, th, cmd->m_pid, typeSpec, methodSpec)))
+    {
+        th->m_scratchPad = cmd->m_scratchPad;
+
+        cmdReply.m_pid = th->m_pid;
+    }
+
+    ::Events_Set(SYSTEM_EVENT_FLAG_DEBUGGER_ACTIVITY);
+
+    WP_ReplyToCommand(msg, true, false, &cmdReply, sizeof(cmdReply));
 
     return true;
 }
@@ -2254,7 +2637,7 @@ bool CLR_DBG_Debugger::Debugging_Thread_List(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Thread_List::Reply *cmdReply = NULL;
+    CLR_DBG_Commands::Debugging_Thread_List::Reply *cmdReply = nullptr;
     int len = 0;
 
     if (FAILED(g_CLR_DBG_Debugger->CreateListOfThreads(cmdReply, len)))
@@ -2275,8 +2658,8 @@ bool CLR_DBG_Debugger::Debugging_Thread_Stack(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Thread_Stack *cmd = (CLR_DBG_Commands::Debugging_Thread_Stack *)msg->m_payload;
-    CLR_DBG_Commands::Debugging_Thread_Stack::Reply *cmdReply = NULL;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Thread_Stack *)msg->m_payload;
+    CLR_DBG_Commands::Debugging_Thread_Stack::Reply *cmdReply = nullptr;
     int len = 0;
 
     if (FAILED(g_CLR_DBG_Debugger->CreateListOfCalls(cmd->m_pid, cmdReply, len)))
@@ -2297,7 +2680,7 @@ bool CLR_DBG_Debugger::Debugging_Thread_Kill(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Thread_Kill *cmd = (CLR_DBG_Commands::Debugging_Thread_Kill *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Thread_Kill *)msg->m_payload;
     CLR_DBG_Commands::Debugging_Thread_Kill::Reply cmdReply;
     CLR_RT_Thread *th = g_CLR_DBG_Debugger->GetThreadFromPid(cmd->m_pid);
 
@@ -2312,6 +2695,8 @@ bool CLR_DBG_Debugger::Debugging_Thread_Kill(WP_Message *msg)
         cmdReply.m_result = 0;
     }
 
+    ::Events_Set(SYSTEM_EVENT_FLAG_DEBUGGER_ACTIVITY);
+
     WP_ReplyToCommand(msg, true, false, &cmdReply, sizeof(CLR_DBG_Commands::Debugging_Thread_Kill::Reply));
 
     return true;
@@ -2321,7 +2706,7 @@ bool CLR_DBG_Debugger::Debugging_Thread_Suspend(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Thread_Suspend *cmd = (CLR_DBG_Commands::Debugging_Thread_Suspend *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Thread_Suspend *)msg->m_payload;
     CLR_RT_Thread *th = g_CLR_DBG_Debugger->GetThreadFromPid(cmd->m_pid);
 
     if (th)
@@ -2329,7 +2714,9 @@ bool CLR_DBG_Debugger::Debugging_Thread_Suspend(WP_Message *msg)
         th->Suspend();
     }
 
-    WP_ReplyToCommand(msg, th != NULL, false, NULL, 0);
+    ::Events_Set(SYSTEM_EVENT_FLAG_DEBUGGER_ACTIVITY);
+
+    WP_ReplyToCommand(msg, th != nullptr, false, nullptr, 0);
 
     return true;
 }
@@ -2338,7 +2725,7 @@ bool CLR_DBG_Debugger::Debugging_Thread_Resume(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Thread_Resume *cmd = (CLR_DBG_Commands::Debugging_Thread_Resume *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Thread_Resume *)msg->m_payload;
     CLR_RT_Thread *th = g_CLR_DBG_Debugger->GetThreadFromPid(cmd->m_pid);
 
     if (th)
@@ -2346,7 +2733,9 @@ bool CLR_DBG_Debugger::Debugging_Thread_Resume(WP_Message *msg)
         th->Resume();
     }
 
-    WP_ReplyToCommand(msg, th != NULL, false, NULL, 0);
+    ::Events_Set(SYSTEM_EVENT_FLAG_DEBUGGER_ACTIVITY);
+
+    WP_ReplyToCommand(msg, th != nullptr, false, nullptr, 0);
 
     return true;
 }
@@ -2355,12 +2744,12 @@ bool CLR_DBG_Debugger::Debugging_Thread_Get(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
     CLR_DBG_Debugger *dbg = g_CLR_DBG_Debugger;
-    CLR_DBG_Commands::Debugging_Thread_Get *cmd = (CLR_DBG_Commands::Debugging_Thread_Get *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Thread_Get *)msg->m_payload;
     CLR_RT_Thread *th = dbg->GetThreadFromPid(cmd->m_pid);
     CLR_RT_HeapBlock *pThread;
     bool fFound = false;
 
-    if (th == NULL)
+    if (th == nullptr)
     {
         return false;
     }
@@ -2378,14 +2767,14 @@ bool CLR_DBG_Debugger::Debugging_Thread_Get(WP_Message *msg)
     NANOCLR_FOREACH_NODE(CLR_RT_ObjectToEvent_Source, src, th->m_references)
     {
         CLR_RT_HeapBlock *pManagedThread = src->m_objectPtr;
-        _ASSERTE(pManagedThread != NULL);
+        _ASSERTE(pManagedThread != nullptr);
 
 #if defined(NANOCLR_APPDOMAINS)
         {
             CLR_RT_ObjectToEvent_Source *appDomainSrc = CLR_RT_ObjectToEvent_Source::ExtractInstance(
                 pManagedThread[Library_corlib_native_System_Threading_Thread::FIELD___appDomain]);
 
-            if (appDomainSrc == NULL)
+            if (appDomainSrc == nullptr)
             {
                 break;
             }
@@ -2407,7 +2796,9 @@ bool CLR_DBG_Debugger::Debugging_Thread_Get(WP_Message *msg)
 
     if (!fFound)
     {
-        pThread = (CLR_RT_HeapBlock *)platform_malloc(sizeof(struct CLR_RT_HeapBlock));
+        CLR_RT_HeapBlock managedThreadRef;
+        managedThreadRef.SetObjectReference(nullptr);
+        CLR_RT_ProtectFromGC gc(managedThreadRef);
 
         // Create the managed thread.
         // This implies that there is no state in the managed object.  This is not exactly true, as the managed thread
@@ -2415,18 +2806,19 @@ bool CLR_DBG_Debugger::Debugging_Thread_Get(WP_Message *msg)
         // placeholder for the data before the thread is started.  Once the thread is started, they are copied over to
         // the unmanaged thread object and no longer used.  The managed object is then used simply as a wrapper for the
         // unmanaged thread.  Therefore, it is safe to simply make another managed thread here.
-        if (SUCCEEDED(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(*pThread, g_CLR_RT_WellKnownTypes.m_Thread)))
+        if (SUCCEEDED(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(managedThreadRef, g_CLR_RT_WellKnownTypes.Thread)))
         {
-            CLR_RT_HeapBlock *pRes = pThread->Dereference();
+            CLR_RT_HeapBlock *pRes = managedThreadRef.Dereference();
 
             int pri = th->GetThreadPriority();
 
             pRes[Library_corlib_native_System_Threading_Thread::FIELD___priority].NumericByRef().s4 = pri;
 
-            if (SUCCEEDED(CLR_RT_ObjectToEvent_Source::CreateInstance(
-                    th,
-                    *pRes,
-                    pRes[Library_corlib_native_System_Threading_Thread::FIELD___thread])))
+            if (SUCCEEDED(
+                    CLR_RT_ObjectToEvent_Source::CreateInstance(
+                        th,
+                        *pRes,
+                        pRes[Library_corlib_native_System_Threading_Thread::FIELD___thread])))
             {
 #if defined(NANOCLR_APPDOMAINS)
                 CLR_RT_ObjectToEvent_Source::CreateInstance(
@@ -2434,6 +2826,8 @@ bool CLR_DBG_Debugger::Debugging_Thread_Get(WP_Message *msg)
                     *pRes,
                     pRes[Library_corlib_native_System_Threading_Thread::FIELD___appDomain]);
 #endif
+                // re-read: the allocations above may have let the GC move the object
+                pThread = managedThreadRef.Dereference();
                 fFound = true;
             }
         }
@@ -2445,7 +2839,8 @@ bool CLR_DBG_Debugger::Debugging_Thread_Get(WP_Message *msg)
     }
 
     // try to get value
-    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, pThread, NULL, NULL), false, NULL, 0);
+    // WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, pThread, nullptr, nullptr), false, nullptr, 0);
+    return g_CLR_DBG_Debugger->GetValue(msg, pThread, nullptr, nullptr);
 
     return true;
 }
@@ -2454,10 +2849,9 @@ bool CLR_DBG_Debugger::Debugging_Thread_GetException(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Thread_GetException *cmd =
-        (CLR_DBG_Commands::Debugging_Thread_GetException *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Thread_GetException *)msg->m_payload;
     CLR_RT_Thread *th = g_CLR_DBG_Debugger->GetThreadFromPid(cmd->m_pid);
-    CLR_RT_HeapBlock *blk = NULL;
+    CLR_RT_HeapBlock *blk = nullptr;
 
     if (th)
     {
@@ -2465,7 +2859,8 @@ bool CLR_DBG_Debugger::Debugging_Thread_GetException(WP_Message *msg)
     }
 
     // try to get value
-    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, NULL, NULL), false, NULL, 0);
+    // WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr), false, nullptr, 0);
+    return g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr);
 
     return true;
 }
@@ -2474,12 +2869,12 @@ bool CLR_DBG_Debugger::Debugging_Thread_Unwind(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Thread_Unwind *cmd = (CLR_DBG_Commands::Debugging_Thread_Unwind *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Thread_Unwind *)msg->m_payload;
     CLR_RT_StackFrame *call;
     CLR_RT_Thread *th;
     bool isInline = false;
 
-    if ((call = g_CLR_DBG_Debugger->CheckStackFrame(cmd->m_pid, cmd->m_depth, isInline)) != NULL)
+    if ((call = g_CLR_DBG_Debugger->CheckStackFrame(cmd->m_pid, cmd->m_depth, isInline)) != nullptr)
     {
         _ASSERTE((call->m_flags & CLR_RT_StackFrame::c_MethodKind_Native) == 0);
 
@@ -2496,7 +2891,9 @@ bool CLR_DBG_Debugger::Debugging_Thread_Unwind(WP_Message *msg)
         us.SetPhase(CLR_RT_Thread::UnwindStack::p_2_RunningFinallys_0);
     }
 
-    WP_ReplyToCommand(msg, true, false, NULL, 0);
+    ::Events_Set(SYSTEM_EVENT_FLAG_DEBUGGER_ACTIVITY);
+
+    WP_ReplyToCommand(msg, true, false, nullptr, 0);
 
     return true;
 }
@@ -2507,20 +2904,20 @@ bool CLR_DBG_Debugger::Debugging_Stack_Info(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Stack_Info *cmd = (CLR_DBG_Commands::Debugging_Stack_Info *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Stack_Info *)msg->m_payload;
     CLR_DBG_Commands::Debugging_Stack_Info::Reply cmdReply;
     CLR_RT_StackFrame *call;
     bool isInline = false;
 
-    if ((call = g_CLR_DBG_Debugger->CheckStackFrame(cmd->m_pid, cmd->m_depth, isInline)) != NULL)
+    if ((call = g_CLR_DBG_Debugger->CheckStackFrame(cmd->m_pid, cmd->m_depth, isInline)) != nullptr)
     {
 #ifndef NANOCLR_NO_IL_INLINE
         if (isInline)
         {
             cmdReply.m_md = call->m_inlineFrame->m_frame.m_call;
             cmdReply.m_IP = (CLR_UINT32)(call->m_inlineFrame->m_frame.m_IP - call->m_inlineFrame->m_frame.m_IPStart);
-            cmdReply.m_numOfArguments = call->m_inlineFrame->m_frame.m_call.m_target->numArgs;
-            cmdReply.m_numOfLocals = call->m_inlineFrame->m_frame.m_call.m_target->numLocals;
+            cmdReply.m_numOfArguments = call->m_inlineFrame->m_frame.m_call.target->argumentsCount;
+            cmdReply.m_numOfLocals = call->m_inlineFrame->m_frame.m_call.target->localsCount;
             cmdReply.m_depthOfEvalStack = (CLR_UINT32)(call->m_evalStack - call->m_inlineFrame->m_frame.m_evalStack);
         }
         else
@@ -2528,8 +2925,8 @@ bool CLR_DBG_Debugger::Debugging_Stack_Info(WP_Message *msg)
         {
             cmdReply.m_md = call->m_call;
             cmdReply.m_IP = (CLR_UINT32)(call->m_IP - call->m_IPstart);
-            cmdReply.m_numOfArguments = call->m_call.m_target->numArgs;
-            cmdReply.m_numOfLocals = call->m_call.m_target->numLocals;
+            cmdReply.m_numOfArguments = call->m_call.target->argumentsCount;
+            cmdReply.m_numOfLocals = call->m_call.target->localsCount;
             cmdReply.m_depthOfEvalStack = (CLR_UINT32)call->TopValuePosition();
         }
 
@@ -2545,11 +2942,11 @@ bool CLR_DBG_Debugger::Debugging_Stack_SetIP(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Stack_SetIP *cmd = (CLR_DBG_Commands::Debugging_Stack_SetIP *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Stack_SetIP *)msg->m_payload;
     CLR_RT_StackFrame *call;
     bool isInline = false;
 
-    if ((call = g_CLR_DBG_Debugger->CheckStackFrame(cmd->m_pid, cmd->m_depth, isInline)) != NULL)
+    if ((call = g_CLR_DBG_Debugger->CheckStackFrame(cmd->m_pid, cmd->m_depth, isInline)) != nullptr)
     {
 #ifndef NANOCLR_NO_IL_INLINE
         if (isInline)
@@ -2565,7 +2962,7 @@ bool CLR_DBG_Debugger::Debugging_Stack_SetIP(WP_Message *msg)
 
         call->m_flags &= ~CLR_RT_StackFrame::c_InvalidIP;
 
-        WP_ReplyToCommand(msg, true, false, NULL, 0);
+        WP_ReplyToCommand(msg, true, false, nullptr, 0);
 
         return true;
     }
@@ -2583,21 +2980,29 @@ static bool IsBlockEnumMaybe(CLR_RT_HeapBlock *blk)
     CLR_RT_TypeDescriptor desc{};
 
     if (FAILED(desc.InitializeFromObject(*blk)))
+    {
         return false;
+    }
 
-    const CLR_RT_DataTypeLookup &dtl = c_CLR_RT_DataTypeLookup[desc.m_handlerCls.m_target->dataType];
+    // can only check for data type if the class handler is not null
+    if (desc.m_handlerCls.target == nullptr)
+    {
+        return false;
+    }
+
+    const CLR_RT_DataTypeLookup &dtl = c_CLR_RT_DataTypeLookup[desc.m_handlerCls.target->dataType];
 
     return (dtl.m_flags & c_MaskForPrimitive) == c_MaskForPrimitive;
 }
 
-static bool SetBlockHelper(CLR_RT_HeapBlock *blk, CLR_DataType dt, CLR_UINT8 *builtinValue)
+static bool SetBlockHelper(CLR_RT_HeapBlock *blk, NanoCLRDataType dt, CLR_UINT8 *builtinValue)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
     bool fCanAssign = false;
 
     if (blk)
     {
-        CLR_DataType dtDst;
+        NanoCLRDataType dtDst;
         CLR_RT_HeapBlock src;
 
         dtDst = blk->DataType();
@@ -2613,11 +3018,11 @@ static bool SetBlockHelper(CLR_RT_HeapBlock *blk, CLR_DataType dt, CLR_UINT8 *bu
         {
             if (dt == DATATYPE_REFLECTION)
             {
-                fCanAssign = (dtDst == DATATYPE_OBJECT && blk->Dereference() == NULL);
+                fCanAssign = (dtDst == DATATYPE_OBJECT && blk->Dereference() == nullptr);
             }
             else if (dt == DATATYPE_OBJECT)
             {
-                fCanAssign = (src.Dereference() == NULL && dtDst == DATATYPE_REFLECTION);
+                fCanAssign = (src.Dereference() == nullptr && dtDst == DATATYPE_REFLECTION);
             }
             else
             {
@@ -2642,7 +3047,7 @@ static bool SetBlockHelper(CLR_RT_HeapBlock *blk, CLR_DataType dt, CLR_UINT8 *bu
     return fCanAssign;
 }
 
-static CLR_RT_HeapBlock *GetScratchPad_Helper(int idx)
+static CLR_RT_HeapBlock *GetScratchPad_Helper(int index)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
     CLR_RT_HeapBlock_Array *array = g_CLR_RT_ExecutionEngine.m_scratchPadArray;
@@ -2651,32 +3056,379 @@ static CLR_RT_HeapBlock *GetScratchPad_Helper(int idx)
 
     tmp.SetObjectReference(array);
 
-    if (SUCCEEDED(ref.InitializeArrayReference(tmp, idx)))
+    if (SUCCEEDED(ref.InitializeArrayReference(tmp, index)))
     {
-        return (CLR_RT_HeapBlock *)array->GetElement(idx);
+        return (CLR_RT_HeapBlock *)array->GetElement(index);
     }
 
-    return NULL;
+    return nullptr;
 }
 
 //--//
+
+static bool GetClosedOwner(
+    CLR_RT_TypeDef_Index type,
+    CLR_RT_TypeSpec_Index context,
+    const CLR_RT_TypeDef_Index &declaring,
+    CLR_RT_TypeSpec_Index &owner)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    CLR_RT_TypeDef_Instance inst{};
+
+    if (!inst.InitializeFromIndex(type))
+    {
+        return false;
+    }
+
+    while (inst.data != declaring.data)
+    {
+        CLR_RT_TypeSpec_Index base;
+        base.Clear();
+
+        if (FAILED(CLR_RT_TypeSystem::GetClosedGenericBase(inst, &context, base)) || !inst.SwitchToParent())
+        {
+            return false;
+        }
+
+        context = base;
+    }
+
+    owner = context;
+
+    return NANOCLR_INDEX_IS_VALID(owner);
+}
+
+static bool GetClosedOwnerFromObject(
+    const CLR_RT_HeapBlock *obj,
+    const CLR_RT_TypeDef_Index &declaring,
+    CLR_RT_TypeSpec_Index &owner)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    while (obj != nullptr && (obj->DataType() == DATATYPE_OBJECT || obj->DataType() == DATATYPE_BYREF))
+    {
+        obj = obj->Dereference();
+    }
+
+    if (obj == nullptr || (obj->DataType() != DATATYPE_CLASS && obj->DataType() != DATATYPE_VALUETYPE))
+    {
+        return false;
+    }
+
+    CLR_RT_TypeSpec_Index context;
+    context.Clear();
+
+    if (obj->IsAGenericInstance())
+    {
+        context = obj->ObjectGenericType();
+    }
+
+    return GetClosedOwner(obj->ObjectCls(), context, declaring, owner);
+}
+
+// Closed instance of the method's declaring type in a stack frame
+static bool GetFrameOwner(CLR_RT_MethodDef_Instance &md, const CLR_RT_HeapBlock *args, CLR_RT_TypeSpec_Index &owner)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    CLR_RT_TypeDef_Instance declaring{};
+
+    if (!declaring.InitializeFromMethod(md))
+    {
+        return false;
+    }
+
+    if ((md.target->flags & CLR_RECORD_METHODDEF::MD_Static) == 0 && GetClosedOwnerFromObject(args, declaring, owner))
+    {
+        return true;
+    }
+
+    CLR_RT_TypeSpec_Instance spec{};
+
+    return md.genericType != nullptr && NANOCLR_INDEX_IS_VALID(*md.genericType) &&
+           spec.InitializeFromIndex(*md.genericType) &&
+           GetClosedOwner(spec.genericTypeDef, *md.genericType, declaring, owner);
+}
+
+static HRESULT GetStackSlotType(
+    CLR_RT_MethodDef_Instance &md,
+    const CLR_RT_HeapBlock *args,
+    bool isArgument,
+    CLR_UINT32 index,
+    CLR_RT_TypeDescriptor &desc,
+    NanoCLRDataType &dataType)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+    NANOCLR_HEADER();
+
+    CLR_RT_SignatureParser parser{};
+    CLR_RT_SignatureParser::Element res;
+    bool hasThis = false;
+
+    if (isArgument)
+    {
+        parser.Initialize_MethodSignature(&md);
+
+        hasThis = (parser.Flags & PIMAGE_CEE_CS_CALLCONV_HASTHIS) != 0;
+
+        if (hasThis)
+        {
+            if (index == 0)
+            {
+                NANOCLR_SET_AND_LEAVE(CLR_E_WRONG_TYPE);
+            }
+
+            index--;
+        }
+
+        index++;
+    }
+    else
+    {
+        parser.Initialize_MethodLocals(md.assembly, md.target);
+    }
+
+    while (index-- > 0)
+    {
+        NANOCLR_CHECK_HRESULT(parser.AdvanceParameter(res));
+    }
+
+    {
+        CLR_RT_SignatureParser at = parser;
+
+        NANOCLR_CHECK_HRESULT(parser.AdvanceParameter(res));
+
+        if (res.DataType == DATATYPE_VAR || res.DataType == DATATYPE_MVAR)
+        {
+            CLR_RT_TypeSpec_Index owner;
+            owner.Clear();
+
+            if (res.DataType == DATATYPE_VAR && !GetFrameOwner(md, args, owner))
+            {
+                NANOCLR_SET_AND_LEAVE(CLR_E_WRONG_TYPE);
+            }
+
+            NANOCLR_CHECK_HRESULT(desc.InitializeFromClosedSignature(at, &owner, nullptr, nullptr, nullptr, &md));
+
+            dataType = (NanoCLRDataType)desc.m_handlerCls.target->dataType;
+        }
+        else
+        {
+            NANOCLR_CHECK_HRESULT(desc.InitializeFromType(res.Class));
+
+            dataType = res.DataType;
+        }
+    }
+
+    NANOCLR_NOCLEANUP();
+}
+
+static_assert(
+    sizeof(CLR_DBG_Commands::Debugging_Stack_GenericContext::Node) == sizeof(CLR_RT_GenericInstanceNode),
+    "Debugging_Stack_GenericContext node layout changed");
+
+static bool AppendContextNodes(
+    CLR_DBG_Commands::Debugging_Stack_GenericContext::Reply &reply,
+    CLR_UINT32 &used,
+    const CLR_RT_GenericInstanceNode *nodes,
+    int count)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    if (count <= 0 || used + count > CLR_DBG_Commands::Debugging_Stack_GenericContext::c_MaxNodes)
+    {
+        return false;
+    }
+
+    memcpy(&reply.m_nodes[used], nodes, count * sizeof(CLR_RT_GenericInstanceNode));
+    used += count;
+
+    return true;
+}
+
+static void AppendOwnerNodes(
+    CLR_DBG_Commands::Debugging_Stack_GenericContext::Reply &reply,
+    CLR_UINT32 &used,
+    const CLR_RT_TypeSpec_Index &owner)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    CLR_RT_TypeSpec_Instance spec{};
+
+    if (!spec.InitializeFromIndex(owner))
+    {
+        return;
+    }
+
+    CLR_RT_GenericInstance *record = CLR_RT_TypeSystem::FindOrCreateGenericInstance(spec);
+
+    if (record != nullptr && (record->m_flags & CLR_RT_GenericInstance::c_Open) == 0 &&
+        AppendContextNodes(reply, used, record->m_nodes, record->m_nodeCount))
+    {
+        reply.m_typeNodes = used;
+    }
+}
+
+static void ReplyGenericContext(WP_Message *msg, CLR_DBG_Commands::Debugging_Stack_GenericContext::Reply &reply)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    WP_ReplyToCommand(
+        msg,
+        true,
+        false,
+        &reply,
+        (int)(offsetof(CLR_DBG_Commands::Debugging_Stack_GenericContext::Reply, m_nodes) +
+              (reply.m_typeNodes + reply.m_methodNodes) * sizeof(reply.m_nodes[0])));
+}
+
+static bool AppendMethodArgument(
+    CLR_DBG_Commands::Debugging_Stack_GenericContext::Reply &reply,
+    CLR_UINT32 &used,
+    CLR_RT_MethodSpec_Instance &spec,
+    int position)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    CLR_RT_SignatureParser argument;
+
+    if (!spec.PositionAtGenericArgument(position, argument))
+    {
+        return false;
+    }
+
+    CLR_RT_SignatureParser peek = argument;
+    CLR_RT_SignatureParser::Element res;
+
+    if (FAILED(peek.Advance(res)))
+    {
+        return false;
+    }
+
+    if (res.DataType == DATATYPE_GENERICINST)
+    {
+        CLR_RT_GenericTarget target;
+
+        return CLR_RT_TypeSystem::CollectGenericTarget(argument, nullptr, nullptr, target, true) == S_OK &&
+               AppendContextNodes(reply, used, target.m_nodes, target.m_count);
+    }
+
+    if (res.DataType == DATATYPE_VAR || res.DataType == DATATYPE_MVAR || !NANOCLR_INDEX_IS_VALID(res.Class))
+    {
+        return false;
+    }
+
+    CLR_RT_GenericInstanceNode node{};
+    node.Class = res.Class;
+    node.DataType = (CLR_UINT8)res.DataType;
+    node.Levels = (CLR_UINT8)res.Levels;
+
+    return AppendContextNodes(reply, used, &node, 1);
+}
+
+bool CLR_DBG_Debugger::Debugging_Stack_GenericContext(WP_Message *msg)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    auto *cmd = (CLR_DBG_Commands::Debugging_Stack_GenericContext *)msg->m_payload;
+    CLR_DBG_Commands::Debugging_Stack_GenericContext::Reply reply{};
+    CLR_RT_StackFrame *call;
+    bool isInline = false;
+
+    if (msg->m_header.m_size < sizeof(*cmd) ||
+        (call = g_CLR_DBG_Debugger->CheckStackFrame(cmd->m_pid, cmd->m_depth, isInline)) == nullptr)
+    {
+        return false;
+    }
+
+#ifndef NANOCLR_NO_IL_INLINE
+    CLR_RT_MethodDef_Instance &md = isInline ? call->m_inlineFrame->m_frame.m_call : call->m_call;
+    const CLR_RT_HeapBlock *args = isInline ? call->m_inlineFrame->m_frame.m_args : call->m_arguments;
+#else
+    CLR_RT_MethodDef_Instance &md = call->m_call;
+    const CLR_RT_HeapBlock *args = call->m_arguments;
+#endif
+
+    CLR_UINT32 used = 0;
+    CLR_RT_TypeSpec_Index owner;
+    owner.Clear();
+
+    if (GetFrameOwner(md, args, owner))
+    {
+        AppendOwnerNodes(reply, used, owner);
+    }
+
+    CLR_RT_MethodSpec_Instance methodSpec{};
+
+    if (md.target->genericParamCount > 0 && NANOCLR_INDEX_IS_VALID(md.methodSpec) &&
+        methodSpec.InitializeFromIndex(md.methodSpec))
+    {
+        int position = 0;
+
+        while (position < md.target->genericParamCount && AppendMethodArgument(reply, used, methodSpec, position))
+        {
+            position++;
+        }
+
+        // all of the method's arguments or none
+        if (position == md.target->genericParamCount)
+        {
+            reply.m_methodArguments = position;
+            reply.m_methodNodes = used - reply.m_typeNodes;
+        }
+    }
+
+    ReplyGenericContext(msg, reply);
+
+    return true;
+}
+
+bool CLR_DBG_Debugger::Debugging_Value_GenericContext(WP_Message *msg)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_GenericContext *)msg->m_payload;
+    CLR_DBG_Commands::Debugging_Stack_GenericContext::Reply reply{};
+    CLR_RT_MethodDef_Instance inst{};
+    CLR_RT_TypeDef_Instance declaring{};
+    CLR_RT_HeapBlock tmp;
+    CLR_RT_TypeSpec_Index owner;
+    CLR_UINT32 used = 0;
+    owner.Clear();
+
+    if (msg->m_header.m_size < sizeof(*cmd) || !g_CLR_DBG_Debugger->CheckMethodDef(cmd->m_md, inst) ||
+        !declaring.InitializeFromMethod(inst))
+    {
+        return false;
+    }
+
+    tmp.SetObjectReference(HandleToHeapBlock(cmd->m_heapblock));
+
+    if (GetClosedOwnerFromObject(&tmp, declaring, owner))
+    {
+        AppendOwnerNodes(reply, used, owner);
+    }
+
+    ReplyGenericContext(msg, reply);
+
+    return true;
+}
 
 bool CLR_DBG_Debugger::Debugging_Value_ResizeScratchPad(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_ResizeScratchPad *cmd =
-        (CLR_DBG_Commands::Debugging_Value_ResizeScratchPad *)msg->m_payload;
-
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_ResizeScratchPad *)msg->m_payload;
     CLR_RT_HeapBlock ref;
 
     if (cmd->m_size == 0)
     {
-        g_CLR_RT_ExecutionEngine.m_scratchPadArray = NULL;
+        g_CLR_RT_ExecutionEngine.m_scratchPadArray = nullptr;
     }
     else
     {
-        if (SUCCEEDED(CLR_RT_HeapBlock_Array::CreateInstance(ref, cmd->m_size, g_CLR_RT_WellKnownTypes.m_Object)))
+        if (SUCCEEDED(CLR_RT_HeapBlock_Array::CreateInstance(ref, cmd->m_size, g_CLR_RT_WellKnownTypes.Object)))
         {
             CLR_RT_HeapBlock_Array *pOld = g_CLR_RT_ExecutionEngine.m_scratchPadArray;
             CLR_RT_HeapBlock_Array *pNew = ref.DereferenceArray();
@@ -2692,7 +3444,7 @@ bool CLR_DBG_Debugger::Debugging_Value_ResizeScratchPad(WP_Message *msg)
             g_CLR_RT_ExecutionEngine.m_scratchPadArray = pNew;
 
             // done
-            WP_ReplyToCommand(msg, true, false, NULL, 0);
+            WP_ReplyToCommand(msg, true, false, nullptr, 0);
         }
         else
         {
@@ -2707,11 +3459,11 @@ bool CLR_DBG_Debugger::Debugging_Value_GetStack(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_GetStack *cmd = (CLR_DBG_Commands::Debugging_Value_GetStack *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_GetStack *)msg->m_payload;
     CLR_RT_StackFrame *call;
     bool isInline = false;
 
-    if ((call = g_CLR_DBG_Debugger->CheckStackFrame(cmd->m_pid, cmd->m_depth, isInline)) != NULL)
+    if ((call = g_CLR_DBG_Debugger->CheckStackFrame(cmd->m_pid, cmd->m_depth, isInline)) != nullptr)
     {
         CLR_RT_HeapBlock *array;
         CLR_UINT32 num;
@@ -2726,20 +3478,20 @@ bool CLR_DBG_Debugger::Debugging_Value_GetStack(WP_Message *msg)
             case CLR_DBG_Commands::Debugging_Value_GetStack::c_Argument:
 #ifndef NANOCLR_NO_IL_INLINE
                 array = isInline ? call->m_inlineFrame->m_frame.m_args : call->m_arguments;
-                num = isInline ? md.m_target->numArgs : md.m_target->numArgs;
+                num = isInline ? md.target->argumentsCount : md.target->argumentsCount;
 #else
                 array = call->m_arguments;
-                num = call->m_call.m_target->numArgs;
+                num = call->m_call.target->argumentsCount;
 #endif
                 break;
 
             case CLR_DBG_Commands::Debugging_Value_GetStack::c_Local:
 #ifndef NANOCLR_NO_IL_INLINE
                 array = isInline ? call->m_inlineFrame->m_frame.m_locals : call->m_locals;
-                num = isInline ? md.m_target->numLocals : md.m_target->numLocals;
+                num = isInline ? md.target->localsCount : md.target->localsCount;
 #else
                 array = call->m_locals;
-                num = call->m_call.m_target->numLocals;
+                num = call->m_call.target->localsCount;
 #endif
                 break;
 
@@ -2764,72 +3516,51 @@ bool CLR_DBG_Debugger::Debugging_Value_GetStack(WP_Message *msg)
         }
 
         CLR_RT_HeapBlock *blk = &array[cmd->m_index];
-        CLR_RT_HeapBlock *reference = NULL;
+        CLR_RT_HeapBlock *reference = nullptr;
         CLR_RT_HeapBlock tmp;
-        CLR_RT_TypeDef_Instance *pTD = NULL;
+        CLR_RT_TypeDef_Instance *pTD = nullptr;
         CLR_RT_TypeDef_Instance td;
 
         if (cmd->m_kind != CLR_DBG_Commands::Debugging_Value_GetStack::c_EvalStack && IsBlockEnumMaybe(blk))
         {
-            CLR_UINT32 iElement = cmd->m_index;
-            CLR_RT_SignatureParser parser{};
-            CLR_RT_SignatureParser::Element res;
             CLR_RT_TypeDescriptor desc{};
+            NanoCLRDataType targetDataType;
 
-            if (cmd->m_kind == CLR_DBG_Commands::Debugging_Value_GetStack::c_Argument)
+#ifndef NANOCLR_NO_IL_INLINE
+            const CLR_RT_HeapBlock *args = isInline ? call->m_inlineFrame->m_frame.m_args : call->m_arguments;
+#else
+            const CLR_RT_HeapBlock *args = call->m_arguments;
+#endif
+
+            if (SUCCEEDED(GetStackSlotType(
+                    md,
+                    args,
+                    cmd->m_kind == CLR_DBG_Commands::Debugging_Value_GetStack::c_Argument,
+                    cmd->m_index,
+                    desc,
+                    targetDataType)))
             {
-                parser.Initialize_MethodSignature(md.m_assm, md.m_target);
-
-                iElement++; // Skip the return value, always at the head of the signature.
-
-                if (parser.m_flags & PIMAGE_CEE_CS_CALLCONV_HASTHIS)
+                if (c_CLR_RT_DataTypeLookup[blk->DataType()].m_sizeInBytes == sizeof(CLR_INT32) &&
+                    c_CLR_RT_DataTypeLookup[targetDataType].m_sizeInBytes < sizeof(CLR_INT32))
                 {
-                    if (iElement == 0)
-                    {
-                        // The requested argument is the "this" argument, it can never be a primitive.
-                        return false;
-                    }
+                    tmp.Assign(*blk);
+                    tmp.ChangeDataType(targetDataType);
 
-                    iElement--;
+                    reference = blk;
+                    blk = &tmp;
                 }
-            }
-            else
-            {
-                parser.Initialize_MethodLocals(md.m_assm, md.m_target);
-            }
 
-            do
-            {
-                parser.Advance(res);
-            } while (iElement--);
-
-            //
-            // Arguments to a methods come from the eval stack and we don't fix up the eval stack for each call.
-            // So some arguments have the wrong datatype, since an eval stack push always promotes to 32 bits.
-            //
-            if (c_CLR_RT_DataTypeLookup[blk->DataType()].m_sizeInBytes == sizeof(CLR_INT32) &&
-                c_CLR_RT_DataTypeLookup[res.m_dt].m_sizeInBytes < sizeof(CLR_INT32))
-            {
-                tmp.Assign(*blk);
-                tmp.ChangeDataType(res.m_dt);
-
-                reference = blk;
-                blk = &tmp;
-            }
-
-            //
-            // Check for enum.
-            //
-            desc.InitializeFromType(res.m_cls);
-
-            if (desc.m_handlerCls.m_target->IsEnum())
-            {
-                td = desc.m_handlerCls;
-                pTD = &td;
+                // Check for enum
+                if (desc.m_handlerCls.target->IsEnum())
+                {
+                    td = desc.m_handlerCls;
+                    pTD = &td;
+                }
             }
         }
 
-        WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, reference, pTD), false, NULL, 0);
+        // WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, reference, pTD), false, nullptr, 0);
+        return g_CLR_DBG_Debugger->GetValue(msg, blk, reference, pTD);
 
         return true;
     }
@@ -2841,18 +3572,17 @@ bool CLR_DBG_Debugger::Debugging_Value_GetField(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_GetField *)msg->m_payload;
+    CLR_RT_HeapBlock *blk = HandleToHeapBlock(cmd->m_heapblock);
+    CLR_RT_HeapBlock *reference = nullptr;
+    CLR_RT_HeapBlock tmp;
+    CLR_RT_TypeDescriptor desc;
+    CLR_RT_TypeDef_Instance td;
+    CLR_RT_TypeDef_Instance *pTD = nullptr;
+    CLR_RT_FieldDef_Instance inst;
     CLR_UINT32 offset;
 
-    CLR_DBG_Commands::Debugging_Value_GetField *cmd = (CLR_DBG_Commands::Debugging_Value_GetField *)msg->m_payload;
-    CLR_RT_HeapBlock *blk = cmd->m_heapblock;
-    CLR_RT_HeapBlock *reference = NULL;
-    CLR_RT_TypeDef_Instance *pTD = NULL;
-    CLR_RT_TypeDescriptor desc{};
-    CLR_RT_HeapBlock tmp;
-    CLR_RT_TypeDef_Instance td;
-    CLR_RT_FieldDef_Instance inst;
-
-    if (blk != NULL && cmd->m_offset > 0)
+    if (blk != nullptr && cmd->m_offset > 0)
     {
         if (FAILED(desc.InitializeFromObject(*blk)))
         {
@@ -2864,8 +3594,8 @@ bool CLR_DBG_Debugger::Debugging_Value_GetField(WP_Message *msg)
 
         while (true)
         {
-            CLR_UINT32 iFields = td.m_target->iFields_Num;
-            CLR_UINT32 totalFields = td.CrossReference().m_totalFields;
+            CLR_UINT32 iFields = td.target->instanceFieldsCount;
+            CLR_UINT32 totalFields = td.CrossReference().totalFields;
             CLR_UINT32 dFields = totalFields - iFields;
 
             if (offset >= dFields)
@@ -2880,7 +3610,7 @@ bool CLR_DBG_Debugger::Debugging_Value_GetField(WP_Message *msg)
             }
         }
 
-        cmd->m_fd.Set(td.Assembly(), td.m_target->iFields_First + offset);
+        cmd->m_fd.Set(td.Assembly(), td.target->firstInstanceField + offset);
     }
 
     if (!g_CLR_DBG_Debugger->CheckFieldDef(cmd->m_fd, inst))
@@ -2888,15 +3618,25 @@ bool CLR_DBG_Debugger::Debugging_Value_GetField(WP_Message *msg)
         return false;
     }
 
-    if (blk == NULL)
+    CLR_RT_TypeSpec_Index owner;
+    owner.Clear();
+
+    if (blk == nullptr)
     {
+        CLR_RT_TypeDef_Instance declaring{};
+
+        if (!declaring.InitializeFromField(inst) || declaring.target->genericParamCount > 0)
+        {
+            return false;
+        }
+
         blk = CLR_RT_ExecutionEngine::AccessStaticField(cmd->m_fd);
     }
     else
     {
         if (cmd->m_offset == 0)
         {
-            cmd->m_offset = inst.CrossReference().m_offset;
+            cmd->m_offset = inst.CrossReference().offset;
         }
 
         if (cmd->m_offset == 0)
@@ -2916,6 +3656,13 @@ bool CLR_DBG_Debugger::Debugging_Value_GetField(WP_Message *msg)
                 break;
         }
 
+        CLR_RT_TypeDef_Instance declaring{};
+
+        if (declaring.InitializeFromField(inst))
+        {
+            GetClosedOwnerFromObject(blk, declaring, owner);
+        }
+
         switch (blk->DataType())
         {
             case DATATYPE_DATETIME: // Special case.
@@ -2933,33 +3680,76 @@ bool CLR_DBG_Debugger::Debugging_Value_GetField(WP_Message *msg)
 
     if (IsBlockEnumMaybe(blk))
     {
-        if (SUCCEEDED(desc.InitializeFromFieldDefinition(inst)))
+        if (SUCCEEDED(desc.InitializeFromFieldDefinition(inst, NANOCLR_INDEX_IS_VALID(owner) ? &owner : nullptr)))
         {
-            if (desc.m_handlerCls.m_target->IsEnum())
+            if (desc.m_handlerCls.target->IsEnum())
             {
                 pTD = &desc.m_handlerCls;
             }
         }
     }
 
-    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, reference, pTD), false, NULL, 0);
+    // WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, reference, pTD), false, nullptr, 0);
+    return g_CLR_DBG_Debugger->GetValue(msg, blk, reference, pTD);
 
     return true;
+}
+
+bool CLR_DBG_Debugger::Debugging_Value_GetGenericStaticField(WP_Message *msg)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_GetGenericStaticField *)msg->m_payload;
+    CLR_RT_FieldDef_Instance inst{};
+    CLR_RT_TypeDef_Instance declaring{};
+    CLR_RT_GenericInstance *record = nullptr;
+    CLR_RT_HeapBlock *blk = nullptr;
+    CLR_RT_TypeDescriptor desc{};
+    CLR_RT_TypeDef_Instance *pTD = nullptr;
+    const size_t nodesOffset = offsetof(CLR_DBG_Commands::Debugging_Value_GetGenericStaticField, m_nodes);
+
+    if (msg->m_header.m_size < nodesOffset || !HasGenericNodes(msg, nodesOffset, cmd->m_typeNodes) ||
+        !g_CLR_DBG_Debugger->CheckFieldDef(cmd->m_fd, inst) || !declaring.InitializeFromField(inst) ||
+        !g_CLR_DBG_Debugger->FindClosedType(cmd->m_nodes, cmd->m_typeNodes, declaring, record))
+    {
+        return false;
+    }
+
+    for (CLR_UINT32 i = 0; record->m_fields != nullptr && i < record->m_count; i++)
+    {
+        if (record->m_fieldDefs[i].data == cmd->m_fd.data)
+        {
+            blk = &record->m_fields[i];
+        }
+    }
+
+    if (blk == nullptr)
+    {
+        return false;
+    }
+
+    if (IsBlockEnumMaybe(blk) && SUCCEEDED(desc.InitializeFromFieldDefinition(inst, &record->m_self)) &&
+        desc.m_handlerCls.target->IsEnum())
+    {
+        pTD = &desc.m_handlerCls;
+    }
+
+    return g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, pTD);
 }
 
 bool CLR_DBG_Debugger::Debugging_Value_GetArray(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_GetArray *cmd = (CLR_DBG_Commands::Debugging_Value_GetArray *)msg->m_payload;
-    CLR_RT_HeapBlock *blk = NULL;
-    CLR_RT_HeapBlock *reference = NULL;
-    CLR_RT_TypeDef_Instance *pTD = NULL;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_GetArray *)msg->m_payload;
+    CLR_RT_HeapBlock *blk = nullptr;
+    CLR_RT_HeapBlock *reference = nullptr;
     CLR_RT_HeapBlock tmp;
     CLR_RT_HeapBlock ref;
-    CLR_RT_TypeDef_Instance td{};
+    CLR_RT_TypeDef_Instance *pTD = nullptr;
+    CLR_RT_TypeDef_Instance td;
 
-    tmp.SetObjectReference(cmd->m_heapblock);
+    tmp.SetObjectReference(HandleToHeapBlock(cmd->m_heapblock));
 
     if (SUCCEEDED(ref.InitializeArrayReference(tmp, cmd->m_index)))
     {
@@ -2968,6 +3758,11 @@ bool CLR_DBG_Debugger::Debugging_Value_GetArray(WP_Message *msg)
         if (array->m_fReference)
         {
             blk = (CLR_RT_HeapBlock *)array->GetElement(cmd->m_index);
+        }
+        else if (array->IsStoragePointer())
+        {
+            // TODO need to handle this case properly
+            ASSERT(FALSE);
         }
         else
         {
@@ -2982,9 +3777,9 @@ bool CLR_DBG_Debugger::Debugging_Value_GetArray(WP_Message *msg)
 
         if (IsBlockEnumMaybe(blk))
         {
-            if (td.InitializeFromIndex(array->ReflectionDataConst().m_data.m_type))
+            if (td.InitializeFromIndex(array->ReflectionDataConst().data.type))
             {
-                if (td.m_target->IsEnum())
+                if (td.target->IsEnum())
                 {
                     pTD = &td;
                 }
@@ -2992,7 +3787,8 @@ bool CLR_DBG_Debugger::Debugging_Value_GetArray(WP_Message *msg)
         }
     }
 
-    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, reference, pTD), false, NULL, 0);
+    // WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, reference, pTD), false, nullptr, 0);
+    return g_CLR_DBG_Debugger->GetValue(msg, blk, reference, pTD);
 
     return true;
 }
@@ -3001,10 +3797,11 @@ bool CLR_DBG_Debugger::Debugging_Value_GetBlock(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_GetBlock *cmd = (CLR_DBG_Commands::Debugging_Value_GetBlock *)msg->m_payload;
-    CLR_RT_HeapBlock *blk = cmd->m_heapblock;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_GetBlock *)msg->m_payload;
+    CLR_RT_HeapBlock *blk = HandleToHeapBlock(cmd->m_heapblock);
 
-    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, NULL, NULL), false, NULL, 0);
+    // WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr), false, nullptr, 0);
+    return g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr);
 
     return true;
 }
@@ -3013,11 +3810,10 @@ bool CLR_DBG_Debugger::Debugging_Value_GetScratchPad(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_GetScratchPad *cmd =
-        (CLR_DBG_Commands::Debugging_Value_GetScratchPad *)msg->m_payload;
-    CLR_RT_HeapBlock *blk = GetScratchPad_Helper(cmd->m_idx);
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_GetScratchPad *)msg->m_payload;
+    CLR_RT_HeapBlock *blk = GetScratchPad_Helper(cmd->m_index);
 
-    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, NULL, NULL), false, NULL, 0);
+    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr), false, nullptr, 0);
 
     return true;
 }
@@ -3026,10 +3822,13 @@ bool CLR_DBG_Debugger::Debugging_Value_SetBlock(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_SetBlock *cmd = (CLR_DBG_Commands::Debugging_Value_SetBlock *)msg->m_payload;
-    CLR_RT_HeapBlock *blk = cmd->m_heapblock;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_SetBlock *)msg->m_payload;
+    CLR_RT_HeapBlock *blk = HandleToHeapBlock(cmd->m_heapblock);
 
-    WP_ReplyToCommand(msg, SetBlockHelper(blk, (CLR_DataType)cmd->m_dt, cmd->m_builtinValue), false, NULL, 0);
+    bool success =
+        cmd->m_dt < DATATYPE_FIRST_INVALID && SetBlockHelper(blk, (NanoCLRDataType)cmd->m_dt, cmd->m_builtinValue);
+
+    WP_ReplyToCommand(msg, success, false, nullptr, 0);
 
     return true;
 }
@@ -3038,16 +3837,16 @@ bool CLR_DBG_Debugger::Debugging_Value_SetArray(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_SetArray *cmd = (CLR_DBG_Commands::Debugging_Value_SetArray *)msg->m_payload;
-    CLR_RT_HeapBlock_Array *array = cmd->m_heapblock;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_SetArray *)msg->m_payload;
+    auto *array = (CLR_RT_HeapBlock_Array *)HandleToHeapBlock(cmd->m_heapblock);
     CLR_RT_HeapBlock tmp;
 
-    tmp.SetObjectReference(cmd->m_heapblock);
+    tmp.SetObjectReference(HandleToHeapBlock(cmd->m_heapblock));
 
     //
     // We can only set values in arrays of primitive types.
     //
-    if (array != NULL && !array->m_fReference)
+    if (array != nullptr && !array->m_fReference)
     {
         CLR_RT_HeapBlock ref;
 
@@ -3059,7 +3858,7 @@ bool CLR_DBG_Debugger::Debugging_Value_SetArray(WP_Message *msg)
                 {
                     if (SUCCEEDED(tmp.StoreToReference(ref, 0)))
                     {
-                        WP_ReplyToCommand(msg, true, false, NULL, 0);
+                        WP_ReplyToCommand(msg, true, false, nullptr, 0);
                     }
                 }
             }
@@ -3075,9 +3874,8 @@ bool CLR_DBG_Debugger::Debugging_Value_AllocateObject(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_AllocateObject *cmd =
-        (CLR_DBG_Commands::Debugging_Value_AllocateObject *)msg->m_payload;
-    CLR_RT_HeapBlock *blk = NULL;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_AllocateObject *)msg->m_payload;
+    CLR_RT_HeapBlock *blk = nullptr;
     CLR_RT_HeapBlock *ptr = GetScratchPad_Helper(cmd->m_index);
 
     if (ptr)
@@ -3088,18 +3886,46 @@ bool CLR_DBG_Debugger::Debugging_Value_AllocateObject(WP_Message *msg)
         }
     }
 
-    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, NULL, NULL), false, NULL, 0);
+    // WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr), false, nullptr, 0);
+    return g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr);
 
     return true;
+}
+
+bool CLR_DBG_Debugger::Debugging_Value_AllocateGenericObject(WP_Message *msg)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_AllocateGenericObject *)msg->m_payload;
+    const size_t nodesOffset = offsetof(CLR_DBG_Commands::Debugging_Value_AllocateGenericObject, m_nodes);
+
+    if (msg->m_header.m_size < nodesOffset || cmd->m_typeNodes == 0 ||
+        !HasGenericNodes(msg, nodesOffset, cmd->m_typeNodes))
+    {
+        return false;
+    }
+
+    CLR_RT_HeapBlock *ptr = GetScratchPad_Helper(cmd->m_index);
+    CLR_RT_GenericInstance *record = nullptr;
+    CLR_RT_TypeSpec_Instance spec{};
+    CLR_RT_TypeDef_Index td = cmd->m_nodes[0].m_td;
+
+    if (ptr == nullptr || !g_CLR_DBG_Debugger->FindClosedType(cmd->m_nodes, cmd->m_typeNodes, td, record) ||
+        !spec.InitializeFromIndex(record->m_self) ||
+        FAILED(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(*ptr, td, &spec)))
+    {
+        return false;
+    }
+
+    return g_CLR_DBG_Debugger->GetValue(msg, ptr, nullptr, nullptr);
 }
 
 bool CLR_DBG_Debugger::Debugging_Value_AllocateString(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_AllocateString *cmd =
-        (CLR_DBG_Commands::Debugging_Value_AllocateString *)msg->m_payload;
-    CLR_RT_HeapBlock *blk = NULL;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_AllocateString *)msg->m_payload;
+    CLR_RT_HeapBlock *blk = nullptr;
     CLR_RT_HeapBlock *ptr = GetScratchPad_Helper(cmd->m_index);
 
     if (ptr)
@@ -3108,7 +3934,7 @@ bool CLR_DBG_Debugger::Debugging_Value_AllocateString(WP_Message *msg)
 
         if (str)
         {
-            char *dst = (char *)str->StringText();
+            auto *dst = (char *)str->StringText();
 
             //
             // Fill the string with spaces, it will be set at a later stage.
@@ -3120,7 +3946,8 @@ bool CLR_DBG_Debugger::Debugging_Value_AllocateString(WP_Message *msg)
         }
     }
 
-    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, NULL, NULL), false, NULL, 0);
+    // WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr), false, nullptr, 0);
+    return g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr);
 
     return true;
 }
@@ -3129,18 +3956,17 @@ bool CLR_DBG_Debugger::Debugging_Value_AllocateArray(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_AllocateArray *cmd =
-        (CLR_DBG_Commands::Debugging_Value_AllocateArray *)msg->m_payload;
-    CLR_RT_HeapBlock *blk = NULL;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_AllocateArray *)msg->m_payload;
+    CLR_RT_HeapBlock *blk = nullptr;
     CLR_RT_HeapBlock *ptr = GetScratchPad_Helper(cmd->m_index);
 
     if (ptr)
     {
         CLR_RT_ReflectionDef_Index reflex;
 
-        reflex.m_kind = REFLECTION_TYPE;
-        reflex.m_levels = cmd->m_depth;
-        reflex.m_data.m_type = cmd->m_td;
+        reflex.kind = REFLECTION_TYPE;
+        reflex.levels = cmd->m_depth;
+        reflex.data.type = cmd->m_td;
 
         if (SUCCEEDED(CLR_RT_HeapBlock_Array::CreateInstance(*ptr, cmd->m_numOfElements, reflex)))
         {
@@ -3148,7 +3974,8 @@ bool CLR_DBG_Debugger::Debugging_Value_AllocateArray(WP_Message *msg)
         }
     }
 
-    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, NULL, NULL), false, NULL, 0);
+    // WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr), false, nullptr, 0);
+    return g_CLR_DBG_Debugger->GetValue(msg, blk, nullptr, nullptr);
 
     return true;
 }
@@ -3160,17 +3987,17 @@ bool CLR_DBG_Debugger::Profiling_Command(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
     CLR_DBG_Debugger *dbg = g_CLR_DBG_Debugger;
-    CLR_DBG_Commands::Profiling_Command *cmd = (CLR_DBG_Commands::Profiling_Command *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Profiling_Command *)msg->m_payload;
     CLR_UINT8 command = cmd->m_command;
 
     switch (command)
     {
         case CLR_DBG_Commands::Profiling_Command::c_Command_ChangeConditions:
-            WP_ReplyToCommand(msg, dbg->Profiling_ChangeConditions(msg), false, NULL, 0);
+            WP_ReplyToCommand(msg, dbg->Profiling_ChangeConditions(msg), false, nullptr, 0);
             break;
 
         case CLR_DBG_Commands::Profiling_Command::c_Command_FlushStream:
-            WP_ReplyToCommand(msg, dbg->Profiling_FlushStream(msg), false, NULL, 0);
+            WP_ReplyToCommand(msg, dbg->Profiling_FlushStream(msg), false, nullptr, 0);
             break;
 
         default:
@@ -3183,8 +4010,8 @@ bool CLR_DBG_Debugger::Profiling_Command(WP_Message *msg)
 bool CLR_DBG_Debugger::Profiling_ChangeConditions(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
-    CLR_DBG_Commands::Profiling_Command *parent_cmd = (CLR_DBG_Commands::Profiling_Command *)msg->m_payload;
-    CLR_DBG_Commands::Profiling_ChangeConditions *cmd = (CLR_DBG_Commands::Profiling_ChangeConditions *)&parent_cmd[1];
+    auto *parent_cmd = (CLR_DBG_Commands::Profiling_Command *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Profiling_ChangeConditions *)&parent_cmd[1];
 
     g_CLR_RT_ExecutionEngine.m_iProfiling_Conditions |= cmd->m_set;
     g_CLR_RT_ExecutionEngine.m_iProfiling_Conditions &= ~cmd->m_reset;
@@ -3246,7 +4073,7 @@ static HRESULT AnalyzeObject_Helper(CLR_RT_HeapBlock *ptr, AnalyzeObject &ao)
 
     ao.m_ptr = ptr;
 
-    if (ptr == NULL || (ptr->DataType() == DATATYPE_OBJECT && ptr->Dereference() == NULL))
+    if (ptr == nullptr || (ptr->DataType() == DATATYPE_OBJECT && ptr->Dereference() == nullptr))
     {
         ao.m_fNull = true;
         ao.m_fBoxed = false;
@@ -3273,7 +4100,7 @@ static HRESULT AnalyzeObject_Helper(CLR_RT_HeapBlock *ptr, AnalyzeObject &ao)
                     case CLR_RT_DataTypeLookup::c_ValueType:
                     case CLR_RT_DataTypeLookup::c_Enum:
                         ao.m_fCanBeNull =
-                            ao.m_fBoxed || (ao.m_desc.m_handlerCls.m_data == g_CLR_RT_WellKnownTypes.m_String.m_data);
+                            ao.m_fBoxed || (ao.m_desc.m_handlerCls.data == g_CLR_RT_WellKnownTypes.String.data);
                         break;
 
                     default:
@@ -3298,7 +4125,7 @@ static HRESULT Assign_Helper(CLR_RT_HeapBlock *blkDst, CLR_RT_HeapBlock *blkSrc)
     AnalyzeObject aoSrc;
     CLR_RT_HeapBlock srcVal;
 
-    srcVal.SetObjectReference(NULL);
+    srcVal.SetObjectReference(nullptr);
     CLR_RT_ProtectFromGC gc(srcVal);
 
     NANOCLR_CHECK_HRESULT(AnalyzeObject_Helper(blkDst, aoDst));
@@ -3354,16 +4181,17 @@ bool CLR_DBG_Debugger::Debugging_Value_Assign(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Value_Assign *cmd = (CLR_DBG_Commands::Debugging_Value_Assign *)msg->m_payload;
-    CLR_RT_HeapBlock *blkDst = cmd->m_heapblockDst;
-    CLR_RT_HeapBlock *blkSrc = cmd->m_heapblockSrc;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Value_Assign *)msg->m_payload;
+    CLR_RT_HeapBlock *blkDst = HandleToHeapBlock(cmd->m_heapblockDst);
+    CLR_RT_HeapBlock *blkSrc = HandleToHeapBlock(cmd->m_heapblockSrc);
 
     if (blkDst && FAILED(Assign_Helper(blkDst, blkSrc)))
     {
-        blkDst = NULL;
+        blkDst = nullptr;
     }
 
-    WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blkDst, NULL, NULL), false, NULL, 0);
+    // WP_ReplyToCommand(msg, g_CLR_DBG_Debugger->GetValue(msg, blkDst, nullptr, nullptr), false, nullptr, 0);
+    return g_CLR_DBG_Debugger->GetValue(msg, blkDst, nullptr, nullptr);
 
     return true;
 }
@@ -3381,7 +4209,7 @@ bool CLR_DBG_Debugger::Debugging_TypeSys_Assemblies(WP_Message *msg)
 
     NANOCLR_FOREACH_ASSEMBLY(g_CLR_RT_TypeSystem)
     {
-        assemblies[num++].Set(pASSM->m_idx);
+        assemblies[num++].Set(pASSM->assemblyIndex);
     }
     NANOCLR_FOREACH_ASSEMBLY_END();
 
@@ -3452,7 +4280,7 @@ bool CLR_DBG_Debugger::Debugging_Resolve_AppDomain(WP_Message *msg)
 
         NANOCLR_FOREACH_ASSEMBLY_IN_APPDOMAIN(appDomain)
         {
-            pAssemblyIndex->Set(pASSM->m_idx);
+            pAssemblyIndex->Set(pASSM->m_index);
             pAssemblyIndex++;
             numAssemblies++;
         }
@@ -3484,8 +4312,8 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Assembly(WP_Message *msg)
 
     CLR_DBG_Commands::Debugging_Resolve_Assembly::Reply *cmdReply;
 
-    CLR_DBG_Commands::Debugging_Resolve_Assembly *cmd = (CLR_DBG_Commands::Debugging_Resolve_Assembly *)msg->m_payload;
-    CLR_RT_Assembly *assm = g_CLR_DBG_Debugger->IsGoodAssembly(cmd->m_idx.Assembly());
+    auto *cmd = (CLR_DBG_Commands::Debugging_Resolve_Assembly *)msg->m_payload;
+    CLR_RT_Assembly *assm = g_CLR_DBG_Debugger->IsGoodAssembly(cmd->m_index.Assembly());
 
 #ifdef TARGET_RAM_CONSTRAINED
     // try allocating memory for reply struct
@@ -3497,20 +4325,15 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Assembly(WP_Message *msg)
 #endif
 
     // sanity check
-    if (cmdReply != NULL)
+    if (cmdReply != nullptr)
     {
         if (assm)
         {
 #if defined(VIRTUAL_DEVICE)
             // append path
-            if (assm->m_strPath != NULL)
+            if (assm->path != nullptr)
             {
-                sprintf_s(
-                    cmdReply->m_szName,
-                    ARRAYSIZE(cmdReply->m_szName),
-                    "%s,%s",
-                    assm->m_szName,
-                    assm->m_strPath->c_str());
+                sprintf_s(cmdReply->m_szName, ARRAYSIZE(cmdReply->m_szName), "%s,%s", assm->name, assm->path->c_str());
             }
             else
 #endif
@@ -3518,12 +4341,12 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Assembly(WP_Message *msg)
                 hal_strncpy_s(
                     cmdReply->m_szName,
                     ARRAYSIZE(cmdReply->m_szName),
-                    assm->m_szName,
+                    assm->name,
                     MAXSTRLEN(cmdReply->m_szName));
             }
 
-            cmdReply->m_flags = assm->m_flags;
-            cmdReply->m_version = assm->m_header->version;
+            cmdReply->m_flags = assm->flags;
+            cmdReply->m_version = assm->header->version;
 
             WP_ReplyToCommand(msg, true, false, cmdReply, sizeof(CLR_DBG_Commands::Debugging_Resolve_Assembly::Reply));
 
@@ -3546,7 +4369,7 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Type(WP_Message *msg)
     CLR_RT_TypeDef_Instance inst;
     CLR_DBG_Commands::Debugging_Resolve_Type::Reply *cmdReply;
 
-    CLR_DBG_Commands::Debugging_Resolve_Type *cmd = (CLR_DBG_Commands::Debugging_Resolve_Type *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Resolve_Type *)msg->m_payload;
 
 #ifdef TARGET_RAM_CONSTRAINED
     // try allocating memory for reply struct
@@ -3558,7 +4381,7 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Type(WP_Message *msg)
 #endif
 
     // sanity check
-    if (cmdReply != NULL)
+    if (cmdReply != nullptr)
     {
         if (g_CLR_DBG_Debugger->CheckTypeDef(cmd->m_td, inst))
         {
@@ -3589,7 +4412,7 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Field(WP_Message *msg)
     CLR_DBG_Commands::Debugging_Resolve_Field::Reply *cmdReply;
     CLR_RT_FieldDef_Instance inst;
 
-    CLR_DBG_Commands::Debugging_Resolve_Field *cmd = (CLR_DBG_Commands::Debugging_Resolve_Field *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Resolve_Field *)msg->m_payload;
 
 #ifdef TARGET_RAM_CONSTRAINED
     // try allocating memory for reply struct
@@ -3601,7 +4424,7 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Field(WP_Message *msg)
 #endif
 
     // sanity check
-    if (cmdReply != NULL)
+    if (cmdReply != nullptr)
     {
 
         if (g_CLR_DBG_Debugger->CheckFieldDef(cmd->m_fd, inst))
@@ -3614,8 +4437,8 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Field(WP_Message *msg)
                 CLR_RT_TypeDef_Instance instClass{};
                 instClass.InitializeFromField(inst);
 
-                cmdReply->m_td.m_data = instClass.m_data;
-                cmdReply->m_index = inst.CrossReference().m_offset;
+                cmdReply->m_td = instClass;
+                cmdReply->m_index = inst.CrossReference().offset;
 
                 WP_ReplyToCommand(msg, true, false, cmdReply, sizeof(CLR_DBG_Commands::Debugging_Resolve_Field::Reply));
 
@@ -3640,7 +4463,7 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Method(WP_Message *msg)
     CLR_RT_MethodDef_Instance inst;
     CLR_RT_TypeDef_Instance instOwner{};
 
-    CLR_DBG_Commands::Debugging_Resolve_Method *cmd = (CLR_DBG_Commands::Debugging_Resolve_Method *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Resolve_Method *)msg->m_payload;
 
 #ifdef TARGET_RAM_CONSTRAINED
     // try allocating memory for reply struct
@@ -3652,7 +4475,7 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Method(WP_Message *msg)
 #endif
 
     // sanity check
-    if (cmdReply != NULL)
+    if (cmdReply != nullptr)
     {
 
         if (g_CLR_DBG_Debugger->CheckMethodDef(cmd->m_md, inst) && instOwner.InitializeFromMethod(inst))
@@ -3660,9 +4483,9 @@ bool CLR_DBG_Debugger::Debugging_Resolve_Method(WP_Message *msg)
             char *szBuffer = cmdReply->m_method;
             size_t iBuffer = MAXSTRLEN(cmdReply->m_method);
 
-            cmdReply->m_td.m_data = instOwner.m_data;
+            cmdReply->m_td.data = instOwner.data;
 
-            CLR_SafeSprintf(szBuffer, iBuffer, "%s", inst.m_assm->GetString(inst.m_target->name));
+            CLR_SafeSprintf(szBuffer, iBuffer, "%s", inst.assembly->GetString(inst.target->name));
 
             WP_ReplyToCommand(msg, true, false, cmdReply, sizeof(CLR_DBG_Commands::Debugging_Resolve_Method::Reply));
 
@@ -3681,15 +4504,15 @@ bool CLR_DBG_Debugger::Debugging_Resolve_VirtualMethod(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Resolve_VirtualMethod *cmd =
-        (CLR_DBG_Commands::Debugging_Resolve_VirtualMethod *)msg->m_payload;
-    CLR_DBG_Commands::Debugging_Resolve_VirtualMethod::Reply cmdReply;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Resolve_VirtualMethod *)msg->m_payload;
+    CLR_DBG_Commands::Debugging_Resolve_VirtualMethod::Reply cmdReply{};
     CLR_RT_TypeDef_Index cls;
     CLR_RT_MethodDef_Index md;
+    CLR_RT_HeapBlock *obj = HandleToHeapBlock(cmd->m_obj);
 
     cmdReply.m_md.Clear();
 
-    if (SUCCEEDED(CLR_RT_TypeDescriptor::ExtractTypeIndexFromObject(*cmd->m_obj, cls)))
+    if (obj != nullptr && SUCCEEDED(CLR_RT_TypeDescriptor::ExtractTypeIndexFromObject(*obj, cls)))
     {
         if (g_CLR_RT_EventCache.FindVirtualMethod(cls, cmd->m_md, md))
         {
@@ -3717,7 +4540,7 @@ bool CLR_DBG_Debugger::Debugging_Deployment_Status(WP_Message *msg)
     CLR_UINT32 deployLength = 0;
 
     // find the first device in list with DEPLOYMENT blocks
-    if (m_deploymentStorageDevice != NULL)
+    if (m_deploymentStorageDevice != nullptr)
     {
         BlockStorageStream stream;
 
@@ -3751,7 +4574,7 @@ bool CLR_DBG_Debugger::Debugging_Deployment_Status(WP_Message *msg)
 
         CLR_RT_Memory::ZeroFill(cmdReply, totLength);
 
-        cmdReply->EntryPoint = g_CLR_RT_TypeSystem.m_entryPoint.m_data;
+        cmdReply->EntryPoint = g_CLR_RT_TypeSystem.m_entryPoint.data;
         cmdReply->StorageStart = deploySectorStart;
         cmdReply->StorageLength = deployLength;
 
@@ -3781,7 +4604,7 @@ bool CLR_DBG_Debugger::Debugging_Info_SetJMC_Method(const CLR_RT_MethodDef_Index
         return false;
     }
 
-    if (inst.m_target->RVA == CLR_EmptyIndex)
+    if (!inst.target->HasILBody())
     {
         return false;
     }
@@ -3802,12 +4625,12 @@ bool CLR_DBG_Debugger::Debugging_Info_SetJMC_Type(const CLR_RT_TypeDef_Index &id
     if (!CheckTypeDef(idx, inst))
         return false;
 
-    td = inst.m_target;
-    totMethods = td->vMethods_Num + td->iMethods_Num + td->sMethods_Num;
+    td = inst.target;
+    totMethods = td->virtualMethodCount + td->instanceMethodCount + td->staticMethodCount;
 
     for (int i = 0; i < totMethods; i++)
     {
-        md.Set(idx.Assembly(), td->methods_First + i);
+        md.Set(idx.Assembly(), td->firstMethod + i);
 
         Debugging_Info_SetJMC_Method(md, fJMC);
     }
@@ -3819,7 +4642,7 @@ bool CLR_DBG_Debugger::Debugging_Info_SetJMC(WP_Message *msg)
 {
     NATIVE_PROFILE_CLR_DEBUGGER();
 
-    CLR_DBG_Commands::Debugging_Info_SetJMC *cmd = (CLR_DBG_Commands::Debugging_Info_SetJMC *)msg->m_payload;
+    auto *cmd = (CLR_DBG_Commands::Debugging_Info_SetJMC *)msg->m_payload;
     bool fJMC = (cmd->m_fIsJMC != 0);
 
     switch (cmd->m_kind)
@@ -3833,7 +4656,7 @@ bool CLR_DBG_Debugger::Debugging_Info_SetJMC(WP_Message *msg)
                 return false;
             }
 
-            for (int i = 0; i < assm->m_pTablesSize[TBL_TypeDef]; i++)
+            for (int i = 0; i < assm->tablesSize[TBL_TypeDef]; i++)
             {
                 CLR_RT_TypeDef_Index idx;
 
@@ -3842,7 +4665,7 @@ bool CLR_DBG_Debugger::Debugging_Info_SetJMC(WP_Message *msg)
                 g_CLR_DBG_Debugger->Debugging_Info_SetJMC_Type(idx, fJMC);
             }
 
-            WP_ReplyToCommand(msg, true, false, NULL, 0);
+            WP_ReplyToCommand(msg, true, false, nullptr, 0);
 
             return true;
         }
@@ -3852,7 +4675,7 @@ bool CLR_DBG_Debugger::Debugging_Info_SetJMC(WP_Message *msg)
                 msg,
                 g_CLR_DBG_Debugger->Debugging_Info_SetJMC_Type(cmd->m_data.m_type, fJMC),
                 false,
-                NULL,
+                nullptr,
                 0);
             return true;
 
@@ -3861,7 +4684,7 @@ bool CLR_DBG_Debugger::Debugging_Info_SetJMC(WP_Message *msg)
                 msg,
                 g_CLR_DBG_Debugger->Debugging_Info_SetJMC_Method(cmd->m_data.m_method, fJMC),
                 false,
-                NULL,
+                nullptr,
                 0);
             return true;
 
@@ -3870,4 +4693,373 @@ bool CLR_DBG_Debugger::Debugging_Info_SetJMC(WP_Message *msg)
     }
 }
 
-#endif // #if defined(NANOCLR_ENABLE_SOURCELEVELDEBUGGING)
+#endif // NANOCLR_ENABLE_SOURCELEVELDEBUGGING
+
+#if (CONFIG_NF_FEATURE_HAS_MCUBOOT)
+
+//
+// IFU (In-Field Update) Wire Protocol command handlers.
+//
+// These commands manage MCUboot images over the existing Wire Protocol transport
+// during nanoCLR application time. They are only compiled for MCUboot enabled targets.
+//
+// The MCUboot porting layer (flash_map_backend) and the bootutil public API are
+// reached directly here. The required include paths are added to the nanoCLR
+// target by the board CMake when NF_FEATURE_HAS_MCUBOOT is enabled.
+//
+
+#include <stddef.h>
+#include <flash_map_backend/flash_map_backend.h>
+#include <sysflash/sysflash.h>
+#include <mcuboot_config/mcuboot_config.h>
+#include <bootutil/bootutil_public.h>
+#include <bootutil/image.h>
+#include <MCUboot_ImageSlotInfo.h>
+#include <MCUboot_UpdateSession.h>
+
+// The WP keeps no session state: the token of the session it holds is read back from the registry
+static uint32_t Ifu_WireSessionToken(uint8_t image)
+{
+    return Ifu_SessionToken(image, UpdateSessionOwner_WireProtocol);
+}
+
+// Map a session outcome onto the wire error codes.
+static uint32_t Ifu_StatusToWireError(UpdateSessionResult status)
+{
+    switch (status)
+    {
+        case UpdateSessionResult_Success:
+            return Monitor_Image_Error_Success;
+        case UpdateSessionResult_Busy:
+        case UpdateSessionResult_BadToken:
+            return Monitor_Image_Error_Busy;
+        case UpdateSessionResult_BadOffset:
+            return Monitor_Image_Error_BadOffset;
+        case UpdateSessionResult_TooLarge:
+            return Monitor_Image_Error_TooLarge;
+        case UpdateSessionResult_BadMagic:
+            return Monitor_Image_Error_BadMagic;
+        case UpdateSessionResult_NoSlot:
+        case UpdateSessionResult_BadArgument:
+            return Monitor_Image_Error_BadArgument;
+        case UpdateSessionResult_SwapInFlight:
+            return Monitor_Image_Error_SetPending;
+        case UpdateSessionResult_Incomplete:
+        case UpdateSessionResult_BadTlv:
+        case UpdateSessionResult_HashMismatch:
+        case UpdateSessionResult_NoImage:
+        case UpdateSessionResult_HeaderMismatch:
+            return Monitor_Image_Error_BadImage;
+        case UpdateSessionResult_FlashError:
+        default:
+            return Monitor_Image_Error_Write;
+    }
+}
+
+bool CLR_DBG_Debugger::Monitor_ImageInfo(WP_Message *msg)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    // number of MCUboot images on this target (CLR + optional deployment)
+    const uint8_t imageCount = (uint8_t)MCUBOOT_IMAGE_NUMBER;
+
+    // primary + secondary slot reported for each image
+    const uint8_t slotsPerImage = 2;
+    const uint8_t entryCount = (uint8_t)(imageCount * slotsPerImage);
+
+    uint32_t replySize = sizeof(Monitor_ImageInfo_Reply) + (entryCount - 1) * sizeof(Monitor_ImageInfo_Entry);
+
+    Monitor_ImageInfo_Reply *reply = (Monitor_ImageInfo_Reply *)platform_malloc(replySize);
+    if (reply == NULL)
+    {
+        WP_ReplyToCommand(msg, false, false, NULL, 0);
+        return false;
+    }
+
+    memset(reply, 0, replySize);
+    reply->ImageCount = entryCount;
+
+    uint8_t idx = 0;
+    for (uint8_t image = 0; image < imageCount; image++)
+    {
+        // Derive confirmed/pending purely from boot_swap_type_multi()
+        int swapType = boot_swap_type_multi(image);
+
+        for (uint8_t slot = 0; slot < slotsPerImage; slot++)
+        {
+            Monitor_ImageInfo_Entry *entry = &reply->Images[idx++];
+
+            Ifu_SlotSnapshot snapshot;
+            Ifu_ReadSlotInfo(image, slot, &snapshot);
+
+            entry->ImageIndex = image;
+            entry->SlotIndex = slot;
+            entry->ValidHeader = snapshot.TlvValid ? 1 : 0;
+            entry->Version.majorVersion = snapshot.MajorVersion;
+            entry->Version.minorVersion = snapshot.MinorVersion;
+            entry->Version.revisionNumber = snapshot.RevisionNumber;
+            entry->Version.buildNumber = snapshot.BuildNumber;
+
+            if (snapshot.HeaderValid && snapshot.Bootable)
+            {
+                entry->Flags |= Monitor_Image_State_Bootable;
+            }
+
+            if (snapshot.HasHash)
+            {
+                memcpy(entry->Hash, snapshot.Hash, sizeof(entry->Hash));
+            }
+
+            if (slot == Monitor_Image_Slot_Primary)
+            {
+                // the primary slot holds the running image
+                entry->Flags |= Monitor_Image_State_Active;
+
+                if (swapType != BOOT_SWAP_TYPE_REVERT)
+                {
+                    entry->Flags |= Monitor_Image_State_Confirmed;
+                }
+            }
+            else
+            {
+                if (swapType == BOOT_SWAP_TYPE_TEST || swapType == BOOT_SWAP_TYPE_PERM)
+                {
+                    // a scheduled swap from this slot is pending on the next reboot
+                    entry->Flags |= Monitor_Image_State_Pending;
+
+                    if (swapType == BOOT_SWAP_TYPE_PERM)
+                    {
+                        // the pending swap is permanent (no revert)
+                        entry->Flags |= Monitor_Image_State_Permanent;
+                    }
+                }
+                else if (swapType == BOOT_SWAP_TYPE_REVERT)
+                {
+                    // this slot holds the last known-good image, to be restored on revert
+                    entry->Flags |= Monitor_Image_State_Confirmed;
+                }
+            }
+        }
+    }
+
+    WP_ReplyToCommand(msg, true, false, reply, replySize);
+
+    platform_free(reply);
+
+    return true;
+}
+
+bool CLR_DBG_Debugger::Monitor_ImageWrite(WP_Message *msg)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    Monitor_ImageWrite_Command *cmd = (Monitor_ImageWrite_Command *)msg->m_payload;
+
+    Monitor_ImageWrite_Reply cmdReply;
+    memset(&cmdReply, 0, sizeof(cmdReply));
+    cmdReply.NextOffset = cmd->Offset;
+
+    // number of data bytes carried in this chunk
+    uint32_t headerBytes = offsetof(Monitor_ImageWrite_Command, Data);
+    uint32_t dataLen = (msg->m_header.m_size > headerBytes) ? (msg->m_header.m_size - headerBytes) : 0;
+
+    if (cmd->ImageIndex >= MCUBOOT_IMAGE_NUMBER)
+    {
+        cmdReply.ErrorCode = Monitor_Image_Error_BadArgument;
+    }
+    else if (cmd->SlotIndex == Monitor_Image_Slot_Secondary)
+    {
+        UpdateSessionResult status = UpdateSessionResult_Success;
+        Ifu_Session session;
+
+        if (cmd->Offset == 0)
+        {
+            status = Ifu_SessionStart(
+                cmd->ImageIndex,
+                UpdateSessionOwner_WireProtocol,
+                cmd->TotalSize,
+                (uint32_t)HAL_Time_CurrentSysTicks(),
+                &session);
+        }
+
+        if (status == UpdateSessionResult_Success)
+        {
+            uint32_t nextOffset = 0;
+            uint32_t token = Ifu_WireSessionToken(cmd->ImageIndex);
+
+            // a zero-length write just reports the current position
+            status = Ifu_SessionWrite(cmd->ImageIndex, token, cmd->Data, 0, &nextOffset);
+
+            if (status == UpdateSessionResult_Success && cmd->Offset != nextOffset)
+            {
+                status = UpdateSessionResult_BadOffset;
+                cmdReply.NextOffset = nextOffset;
+            }
+
+            if (status == UpdateSessionResult_Success)
+            {
+                status = Ifu_SessionWrite(cmd->ImageIndex, token, cmd->Data, dataLen, &nextOffset);
+                cmdReply.NextOffset = nextOffset;
+            }
+
+            // final chunk: verify the staged image and schedule a one-time test-swap on the next reboot
+            if (status == UpdateSessionResult_Success && cmd->TotalSize > 0 && nextOffset >= cmd->TotalSize)
+            {
+                status = Ifu_SessionComplete(cmd->ImageIndex, token, true, NULL);
+            }
+        }
+
+        cmdReply.ErrorCode = Ifu_StatusToWireError(status);
+    }
+    else
+    {
+        // Primary slot (developer write path): direct, unverified, image at offset 0.
+        int faId = Ifu_FlashAreaId(cmd->ImageIndex, cmd->SlotIndex);
+        const struct flash_area *fa = NULL;
+
+        if (faId == FLASH_SLOT_DOES_NOT_EXIST || flash_area_open((uint8_t)faId, &fa) != 0 || fa == NULL)
+        {
+            cmdReply.ErrorCode = Monitor_Image_Error_FlashOpen;
+        }
+        else
+        {
+            // first chunk: validate the MCUboot header magic, bounds-check, and erase the slot
+            if (cmd->Offset == 0)
+            {
+                uint32_t magic = 0;
+
+                if (dataLen >= sizeof(magic))
+                {
+                    memcpy(&magic, cmd->Data, sizeof(magic));
+                }
+
+                if (magic != IMAGE_MAGIC)
+                {
+                    cmdReply.ErrorCode = Monitor_Image_Error_BadMagic;
+                }
+                else if (cmd->TotalSize > fa->fa_size)
+                {
+                    cmdReply.ErrorCode = Monitor_Image_Error_TooLarge;
+                }
+                else if (flash_area_erase(fa, 0, fa->fa_size) != 0)
+                {
+                    cmdReply.ErrorCode = Monitor_Image_Error_Erase;
+                }
+            }
+
+            if (cmdReply.ErrorCode == Monitor_Image_Error_Success)
+            {
+                if (cmd->Offset + dataLen > fa->fa_size)
+                {
+                    cmdReply.ErrorCode = Monitor_Image_Error_TooLarge;
+                }
+                else if (dataLen > 0 && flash_area_write(fa, cmd->Offset, cmd->Data, dataLen) != 0)
+                {
+                    cmdReply.ErrorCode = Monitor_Image_Error_Write;
+                }
+                else
+                {
+                    cmdReply.NextOffset = cmd->Offset + dataLen;
+                }
+            }
+
+            flash_area_close(fa);
+        }
+    }
+
+    WP_ReplyToCommand(msg, true, false, &cmdReply, sizeof(cmdReply));
+
+    return true;
+}
+
+bool CLR_DBG_Debugger::Monitor_ImageConfirm(WP_Message *msg)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    Monitor_ImageConfirm_Command *cmd = (Monitor_ImageConfirm_Command *)msg->m_payload;
+
+    Monitor_ImageConfirm_Reply cmdReply;
+    memset(&cmdReply, 0, sizeof(cmdReply));
+
+    // imageIndex defaults to 0 (nanoCLR) when the payload is empty
+    uint32_t imageIndex = (msg->m_header.m_size >= sizeof(Monitor_ImageConfirm_Command)) ? cmd->ImageIndex : 0;
+
+    // the deployment goes through nf_mcuboot_deploy_ok() so its confirmation watchdog is stopped
+    int confirmResult = (imageIndex == NF_MCUBOOT_IMAGE_DEPLOY)
+                            ? (nf_mcuboot_deploy_ok() == NF_MCUBOOT_SUCCESS ? 0 : -1)
+                            : boot_set_confirmed_multi((int)imageIndex);
+
+    if (confirmResult != 0)
+    {
+        cmdReply.ErrorCode = Monitor_Image_Error_Confirm;
+    }
+    else
+    {
+        // need to read the trailer back to make sure image_ok is actually set
+        struct boot_swap_state state;
+        int faId = Ifu_FlashAreaId((uint8_t)imageIndex, Monitor_Image_Slot_Primary);
+
+        if (faId == FLASH_SLOT_DOES_NOT_EXIST || boot_read_swap_state_by_id(faId, &state) != 0 ||
+            state.image_ok != BOOT_FLAG_SET)
+        {
+            cmdReply.ErrorCode = Monitor_Image_Error_Confirm;
+        }
+    }
+
+    WP_ReplyToCommand(msg, true, false, &cmdReply, sizeof(cmdReply));
+
+    return true;
+}
+
+bool CLR_DBG_Debugger::Monitor_ImageErase(WP_Message *msg)
+{
+    NATIVE_PROFILE_CLR_DEBUGGER();
+
+    Monitor_ImageErase_Command *cmd = (Monitor_ImageErase_Command *)msg->m_payload;
+
+    Monitor_ImageErase_Reply cmdReply;
+    memset(&cmdReply, 0, sizeof(cmdReply));
+
+    if (cmd->ImageIndex >= MCUBOOT_IMAGE_NUMBER)
+    {
+        cmdReply.ErrorCode = Monitor_Image_Error_BadArgument;
+    }
+    else if (cmd->SlotIndex == Monitor_Image_Slot_Secondary)
+    {
+        // refused with Busy while any update session (managed, wire, native) is open on the image
+        UpdateSessionResult status = Ifu_EraseSecondary((uint8_t)cmd->ImageIndex);
+
+        cmdReply.ErrorCode = (status == UpdateSessionResult_FlashError) ? (uint32_t)Monitor_Image_Error_Erase
+                                                                        : Ifu_StatusToWireError(status);
+    }
+    else if (cmd->ImageIndex != NF_MCUBOOT_IMAGE_DEPLOY)
+    {
+        // the running nanoCLR (image 0 primary) must never be erased
+        cmdReply.ErrorCode = Monitor_Image_Error_BadArgument;
+    }
+    else
+    {
+        int faId = Ifu_FlashAreaId((uint8_t)cmd->ImageIndex, (uint8_t)cmd->SlotIndex);
+        const struct flash_area *fa = NULL;
+
+        if (faId == FLASH_SLOT_DOES_NOT_EXIST || flash_area_open((uint8_t)faId, &fa) != 0 || fa == NULL)
+        {
+            cmdReply.ErrorCode = Monitor_Image_Error_FlashOpen;
+        }
+        else
+        {
+            if (flash_area_erase(fa, 0, fa->fa_size) != 0)
+            {
+                cmdReply.ErrorCode = Monitor_Image_Error_Erase;
+            }
+
+            flash_area_close(fa);
+        }
+    }
+
+    WP_ReplyToCommand(msg, true, false, &cmdReply, sizeof(cmdReply));
+
+    return true;
+}
+
+#endif // CONFIG_NF_FEATURE_HAS_MCUBOOT

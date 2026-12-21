@@ -37,8 +37,6 @@ struct TouchPoint
 {
     /// Location is a composite of  bits 0-13: x, 14-27: y
     CLR_UINT32 location;
-    /// Contact is a composite of  bits 0-13: width, 14-27: height, 28-31: flags
-    // CLR_UINT32 contact;
     CLR_INT64 time;
 };
 

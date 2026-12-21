@@ -79,7 +79,6 @@ list(APPEND Core_Sources
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Exception.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_GC.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Globalization_CultureInfo.cpp
-            ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Globalization_DateTimeFormat.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Guid.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_MarshalByRefObject.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_MathInternal.cpp
@@ -87,6 +86,7 @@ list(APPEND Core_Sources
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Number.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Object.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Random.cpp
+            ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_ReadOnlySpan_1.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Reflection_Assembly.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Reflection_Binder.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Reflection_ConstructorInfo.cpp
@@ -97,7 +97,10 @@ list(APPEND Core_Sources
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Reflection_RuntimeFieldInfo.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Reflection_RuntimeMethodInfo.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Runtime_CompilerServices_RuntimeHelpers.cpp
+            ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Runtime_CompilerServices_Unsafe.cpp
+            ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Runtime_ExceptionServices_ExceptionDispatchInfo.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Runtime_Remoting_RemotingServices.cpp
+            ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Span_1.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_RuntimeType.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_String.cpp
             ${CMAKE_SOURCE_DIR}/src/CLR/CorLib/corlib_native_System_Threading_AutoResetEvent.cpp
@@ -125,13 +128,6 @@ list(APPEND Core_Sources
             ${CMAKE_SOURCE_DIR}/src/HAL/nanoHAL_SystemInformation.cpp
             ${CMAKE_SOURCE_DIR}/src/HAL/nanoHAL_Time.cpp
             ${CMAKE_SOURCE_DIR}/src/HAL/nanoHAL_Watchdog.c
-            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native.cpp
-            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_nanoFramework_Runtime_Hardware_SystemInfo.cpp
-            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_nanoFramework_Runtime_Native_ExecutionConstraint.cpp
-            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_nanoFramework_Runtime_Native_GC.cpp
-            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_nanoFramework_Runtime_Native_Power.cpp
-            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_nanoFramework_Runtime_Native_Rtc_stubs.cpp
-            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_System_Environment.cpp
             ${CMAKE_SOURCE_DIR}/src/PAL/AsyncProcCall/AsyncCompletions.cpp
             ${CMAKE_SOURCE_DIR}/src/PAL/BlockStorage/nanoPAL_BlockStorage.c
             ${CMAKE_SOURCE_DIR}/src/PAL/COM/COM_stubs.c
@@ -143,6 +139,15 @@ list(APPEND Core_Sources
             ${CMAKE_SOURCE_DIR}/src/PAL/Profiler/nanoPAL_PerformanceCounters_stubs.cpp
 
             # Runtime included as default
+            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native.cpp
+            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_nanoFramework_Runtime_Native_ExecutionConstraint.cpp
+            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_nanoFramework_Runtime_Native_Power.cpp
+            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_nanoFramework_Runtime_Native_Rtc_stubs.cpp
+            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_nanoFramework_Runtime_Native_SystemInfo.cpp
+            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_System_Environment.cpp
+
+#            ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Native/nf_rt_native_nanoFramework_Runtime_Native_GC.cpp
+
             ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Events/nf_rt_events_native_nanoFramework_Runtime_Events_EventSink.cpp
             ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Events/nf_rt_events_native_nanoFramework_Runtime_Events_NativeEventDispatcher.cpp
             ${CMAKE_SOURCE_DIR}/src/nanoFramework.Runtime.Events/nf_rt_events_native_nanoFramework_Runtime_Events_WeakDelegate.cpp    
@@ -176,6 +181,7 @@ list(APPEND Core_Includes
 
             ${CMAKE_SOURCE_DIR}/targets/common
             ${CMAKE_SOURCE_DIR}/targets/common/NotUsed
+            ${CMAKE_SOURCE_DIR}/targets/common/WireProtocol
 
             ${TARGET_BASE_LOCATION}
             ${TARGET_BASE_LOCATION}/nanoCLR

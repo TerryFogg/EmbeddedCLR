@@ -19,23 +19,23 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::get_FullName___STRING(
 
     NANOCLR_CHECK_HRESULT(GetTypeDescriptor(*hbAsm, instance));
 
-    assm = instance.m_assm;
-    header = assm->m_header;
+    assm = instance.assembly;
+    header = assm->header;
 
-    if (hal_strlen_s(assm->m_szName) > NANOCLR_MAX_ASSEMBLY_NAME)
+    if (hal_strlen_s(assm->name) > NANOCLR_MAX_ASSEMBLY_NAME)
     {
         NANOCLR_SET_AND_LEAVE(CLR_E_INVALID_PARAMETER);
     }
 
     snprintf(
         buffer,
-        ARRAYSIZE(buffer),
+        sizeof(buffer),
         "%s, Version=%d.%d.%d.%d",
-        assm->m_szName,
-        header->version.iMajorVersion,
-        header->version.iMinorVersion,
-        header->version.iBuildNumber,
-        header->version.iRevisionNumber);
+        assm->name,
+        header->version.majorVersion,
+        header->version.minorVersion,
+        header->version.buildNumber,
+        header->version.revisionNumber);
 
     stack.SetResult_String(buffer);
 
@@ -62,10 +62,9 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::GetType___SystemType__
 
     hbRef = &stack.PushValueAndClear();
 
-    if (g_CLR_RT_TypeSystem.FindTypeDef(szClass, assm.m_assm, td))
+    if (g_CLR_RT_TypeSystem.FindTypeDef(szClass, assm.assembly, td))
     {
-        NANOCLR_CHECK_HRESULT(
-            g_CLR_RT_ExecutionEngine.NewObjectFromIndex(*hbRef, g_CLR_RT_WellKnownTypes.m_TypeStatic));
+        NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(*hbRef, g_CLR_RT_WellKnownTypes.TypeStatic));
 
         hbObj = hbRef->Dereference();
         hbObj->SetReflection(td);
@@ -85,27 +84,27 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::GetTypes___SZARRAY_Sys
     NANOCLR_CHECK_HRESULT(GetTypeDescriptor(*hbAsm, assm));
 
     {
-        CLR_RT_Assembly *pASSM = assm.m_assm;
-        CLR_UINT32 num = pASSM->m_pTablesSize[TBL_TypeDef];
+        CLR_RT_Assembly *pASSM = assm.assembly;
+        CLR_UINT32 num = pASSM->tablesSize[TBL_TypeDef];
         CLR_RT_HeapBlock &top = stack.PushValue();
         CLR_RT_HeapBlock *hbObj;
 
-        NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_Array::CreateInstance(top, num, g_CLR_RT_WellKnownTypes.m_TypeStatic));
+        NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_Array::CreateInstance(top, num, g_CLR_RT_WellKnownTypes.TypeStatic));
 
         if (num)
         {
-            CLR_RT_HeapBlock *pArray = (CLR_RT_HeapBlock *)top.DereferenceArray()->GetFirstElement();
+            auto *pArray = (CLR_RT_HeapBlock *)top.DereferenceArray()->GetFirstElement();
 
             for (CLR_UINT32 i = 0; i < num; i++, pArray++)
             {
-                CLR_RT_TypeDef_Index idx;
-                idx.Set(pASSM->m_idx, i);
+                CLR_RT_TypeDef_Index index;
+                index.Set(pASSM->assemblyIndex, i);
 
                 NANOCLR_CHECK_HRESULT(
-                    g_CLR_RT_ExecutionEngine.NewObjectFromIndex(*pArray, g_CLR_RT_WellKnownTypes.m_TypeStatic));
+                    g_CLR_RT_ExecutionEngine.NewObjectFromIndex(*pArray, g_CLR_RT_WellKnownTypes.TypeStatic));
 
                 hbObj = pArray->Dereference();
-                hbObj->SetReflection(idx);
+                hbObj->SetReflection(index);
             }
         }
     }
@@ -120,7 +119,7 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::GetVersion___VOID__BYR
     NANOCLR_HEADER();
 
     CLR_RT_StackFrame *caller = stack.Caller();
-    if (caller == NULL)
+    if (caller == nullptr)
     {
         NANOCLR_SET_AND_LEAVE(S_OK);
     }
@@ -131,13 +130,13 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::GetVersion___VOID__BYR
 
         NANOCLR_CHECK_HRESULT(GetTypeDescriptor(*hbAsm, assm));
 
-        const CLR_RECORD_VERSION &version = assm.m_assm->m_header->version;
+        const CLR_RECORD_VERSION &version = assm.assembly->header->version;
 
-        // we do not check for the reference not to be NULL because this is an internal method
-        stack.Arg1().Dereference()->NumericByRef().s4 = version.iMajorVersion;
-        stack.Arg2().Dereference()->NumericByRef().s4 = version.iMinorVersion;
-        stack.Arg3().Dereference()->NumericByRef().s4 = version.iBuildNumber;
-        stack.Arg4().Dereference()->NumericByRef().s4 = version.iRevisionNumber;
+        // we do not check for the reference not to be nullptr because this is an internal method
+        stack.Arg1().Dereference()->NumericByRef().s4 = version.majorVersion;
+        stack.Arg2().Dereference()->NumericByRef().s4 = version.minorVersion;
+        stack.Arg3().Dereference()->NumericByRef().s4 = version.buildNumber;
+        stack.Arg4().Dereference()->NumericByRef().s4 = version.revisionNumber;
     }
     NANOCLR_NOCLEANUP();
 }
@@ -154,20 +153,21 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::GetManifestResourceNam
     NANOCLR_CHECK_HRESULT(GetTypeDescriptor(*hbAsm, assm));
 
     {
-        CLR_RT_Assembly *pAssm = assm.m_assm;
+        CLR_RT_Assembly *pAssm = assm.assembly;
         CLR_RT_HeapBlock &result = stack.PushValue();
 
         NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_Array::CreateInstance(
             result,
-            pAssm->m_pTablesSize[TBL_ResourcesFiles],
-            g_CLR_RT_WellKnownTypes.m_String));
+            pAssm->tablesSize[TBL_ResourcesFiles],
+            g_CLR_RT_WellKnownTypes.String));
 
         {
-            CLR_RT_HeapBlock *pArray = (CLR_RT_HeapBlock *)result.Array()->GetFirstElement();
+            auto *pArray = (CLR_RT_HeapBlock *)result.Array()->GetFirstElement();
 
-            for (int idxResourceFile = 0; idxResourceFile < pAssm->m_pTablesSize[TBL_ResourcesFiles]; idxResourceFile++)
+            for (int indexResourceFile = 0; indexResourceFile < pAssm->tablesSize[TBL_ResourcesFiles];
+                 indexResourceFile++)
             {
-                const CLR_RECORD_RESOURCE_FILE *resourceFile = pAssm->GetResourceFile(idxResourceFile);
+                const CLR_RECORD_RESOURCE_FILE *resourceFile = pAssm->GetResourceFile(indexResourceFile);
 
                 NANOCLR_CHECK_HRESULT(
                     CLR_RT_HeapBlock_String::CreateInstance(*pArray, pAssm->GetString(resourceFile->name)));
@@ -190,17 +190,17 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::GetExecutingAssembly__
     CLR_RT_HeapBlock *hbObj;
 
     CLR_RT_StackFrame *caller = stack.Caller();
-    if (caller == NULL)
+    if (caller == nullptr)
         NANOCLR_SET_AND_LEAVE(S_OK);
 
     {
-        CLR_RT_Assembly_Index idx;
-        idx.Set(caller->MethodCall().m_assm->m_idx);
+        CLR_RT_Assembly_Index index;
+        index.Set(caller->MethodCall().assembly->assemblyIndex);
 
-        NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(top, g_CLR_RT_WellKnownTypes.m_Assembly));
+        NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(top, g_CLR_RT_WellKnownTypes.Assembly));
 
         hbObj = top.Dereference();
-        hbObj->SetReflection(idx);
+        hbObj->SetReflection(index);
     }
 
     NANOCLR_NOCLEANUP();
@@ -219,7 +219,7 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::
     CLR_RT_HeapBlock *hbObj;
     CLR_RT_Assembly *assembly;
     const char *szAssembly;
-    CLR_RT_Assembly_Index idx;
+    CLR_RT_Assembly_Index index;
     bool fVersion;
     CLR_INT16 maj, min, build, rev;
     CLR_RT_HeapBlock &top = stack.PushValueAndClear();
@@ -241,37 +241,76 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::
     {
         CLR_RECORD_VERSION ver;
 
-        ver.iMajorVersion = (CLR_UINT16)maj;
-        ver.iMinorVersion = (CLR_UINT16)min;
-        ver.iBuildNumber = (CLR_UINT16)build;
-        ver.iRevisionNumber = (CLR_UINT16)rev;
+        ver.majorVersion = (CLR_UINT16)maj;
+        ver.minorVersion = (CLR_UINT16)min;
+        ver.buildNumber = (CLR_UINT16)build;
+        ver.revisionNumber = (CLR_UINT16)rev;
 
         assembly = g_CLR_RT_TypeSystem.FindAssembly(szAssembly, &ver, true);
         FAULT_ON_NULL_HR(assembly, CLR_E_INVALID_PARAMETER);
     }
     else
     {
-        assembly = g_CLR_RT_TypeSystem.FindAssembly(szAssembly, NULL, false);
+        assembly = g_CLR_RT_TypeSystem.FindAssembly(szAssembly, nullptr, false);
         FAULT_ON_NULL_HR(assembly, CLR_E_INVALID_PARAMETER);
     }
 
 #if defined(NANOCLR_APPDOMAINS)
     NANOCLR_CHECK_HRESULT(appDomain->LoadAssembly(assembly));
 #endif
-    idx.Set(assembly->m_idx);
+    index.Set(assembly->assemblyIndex);
 
-    NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(top, g_CLR_RT_WellKnownTypes.m_Assembly));
+    NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(top, g_CLR_RT_WellKnownTypes.Assembly));
 
     hbObj = top.Dereference();
-    hbObj->SetReflection(idx);
+    hbObj->SetReflection(index);
 
     NANOCLR_CLEANUP();
 
-    // Avoid exception handling in common case.  Just return NULL on failure.
+    // Avoid exception handling in common case.  Just return nullptr on failure.
     // Managed code decides to throw the exception or not.
     hr = S_OK;
 
     NANOCLR_CLEANUP_END();
+}
+
+// Checks that the assembly image described by its header exactly fills the byte array,
+// before any size or table offset from the header is trusted.
+// Prevents reads past the end of the array and rejects trailing data not covered by the assembly CRC.
+static bool AssemblyImageFitsArray(CLR_RT_HeapBlock_Array *array)
+{
+    CLR_UINT32 length = array->m_numOfElements;
+
+    if (length < sizeof(CLR_RECORD_ASSEMBLY))
+    {
+        return false;
+    }
+
+    const CLR_RECORD_ASSEMBLY *header = (const CLR_RECORD_ASSEMBLY *)array->GetFirstElement();
+
+    if (!header->GoodHeader() || header->TotalSize() != length)
+    {
+        return false;
+    }
+
+    if (header->startOfTables[0] < sizeof(CLR_RECORD_ASSEMBLY))
+    {
+        return false;
+    }
+
+    for (int tbl = 0; tbl < TBL_EndOfAssembly; tbl++)
+    {
+        CLR_OFFSET_LONG start = header->startOfTables[tbl];
+        CLR_OFFSET_LONG end = header->startOfTables[tbl + 1];
+
+        // tables are aligned, in order, and their padding lies within the table
+        if ((start % sizeof(CLR_UINT32)) != 0 || start > end || header->paddingOfTables[tbl] > (end - start))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 HRESULT Library_corlib_native_System_Reflection_Assembly::Load___STATIC__SystemReflectionAssembly__SZARRAY_U1(
@@ -280,15 +319,15 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::Load___STATIC__SystemR
     NATIVE_PROFILE_CLR_CORE();
     NANOCLR_HEADER();
 
-    CLR_RT_HeapBlock_Array *array = NULL;
-    CLR_RT_Assembly *assm = NULL;
+    CLR_RT_HeapBlock_Array *array = nullptr;
+    CLR_RT_Assembly *assm = nullptr;
     CLR_RT_HeapBlock *hbObj;
     CLR_RECORD_ASSEMBLY *header;
     CLR_RT_Assembly_Index assemblyIndex;
     CLR_RT_HeapBlock hbTimeout;
 
     CLR_INT64 *timeoutTicks;
-    bool eventResult = true;
+    bool waitForStaticConstructors = true;
 
     array = stack.Arg0().DereferenceArray();
     FAULT_ON_NULL(array);
@@ -304,19 +343,11 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::Load___STATIC__SystemR
     // parsing step only required in the first step
     if (stack.m_customState == 1)
     {
-        if (header->GoodAssembly())
+        if (AssemblyImageFitsArray(array) && header->GoodAssembly())
         {
-            //
-            // Sorry, you'll have to reboot to load this assembly.
-            //
-            if (header->flags & CLR_RECORD_ASSEMBLY::c_Flags_NeedReboot)
-            {
-                NANOCLR_SET_AND_LEAVE(CLR_E_BUSY);
-            }
-
             NANOCLR_CHECK_HRESULT(CLR_RT_Assembly::CreateInstance(header, assm));
 
-            assm->m_pFile = array;
+            assm->file = array;
 
             g_CLR_RT_TypeSystem.Link(assm);
 
@@ -324,7 +355,7 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::Load___STATIC__SystemR
             NANOCLR_CHECK_HRESULT(g_CLR_RT_TypeSystem.PrepareForExecution());
 
             CLR_RT_MethodDef_Index idx;
-            idx.Set(assm->m_idx, 0);
+            idx.Set(assm->assemblyIndex, 0);
 
             if (assm->FindNextStaticConstructor(idx))
             {
@@ -337,11 +368,11 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::Load___STATIC__SystemR
             else
             {
                 // no need to execute static constructors
-                eventResult = false;
+                waitForStaticConstructors = false;
             }
 
             // push assembly index onto the eval stack
-            stack.PushValueU4(assm->m_idx);
+            stack.PushValueU4(assm->assemblyIndex);
         }
         else
         {
@@ -354,24 +385,21 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::Load___STATIC__SystemR
 
     assm = g_CLR_RT_TypeSystem.m_assemblies[assemblyIndex.Assembly() - 1];
 
-    while (eventResult)
+    while (waitForStaticConstructors)
     {
-        if (assm->m_flags & CLR_RT_Assembly::StaticConstructorsExecuted)
+        if (assm->flags & CLR_RT_Assembly::StaticConstructorsExecuted)
         {
             // static constructors executed, we are good here
             break;
         }
 
-        // non-blocking wait allowing other threads to run while we wait for the Tx operation to complete
-        NANOCLR_CHECK_HRESULT(
-            g_CLR_RT_ExecutionEngine.WaitEvents(stack.m_owningThread, *timeoutTicks, Event_NoEvent, eventResult))
+        bool eventResult;
 
-        // check for failure
-        if (!eventResult)
-        {
-            // can't happen!
-            NANOCLR_SET_AND_LEAVE(CLR_E_FAIL);
-        }
+        // Poll constructor completion; assembly resolution is not part of the wait interval.
+        NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.InitTimeout(*timeoutTicks, hbTimeout.NumericByRef().s8));
+
+        NANOCLR_CHECK_HRESULT(
+            g_CLR_RT_ExecutionEngine.WaitEvents(stack.m_owningThread, *timeoutTicks, Event_NoEvent, eventResult));
     }
 
     // pop assembly index from stack
@@ -381,7 +409,7 @@ HRESULT Library_corlib_native_System_Reflection_Assembly::Load___STATIC__SystemR
     stack.PopValue();
 
     NANOCLR_CHECK_HRESULT(
-        g_CLR_RT_ExecutionEngine.NewObjectFromIndex(stack.PushValue(), g_CLR_RT_WellKnownTypes.m_Assembly));
+        g_CLR_RT_ExecutionEngine.NewObjectFromIndex(stack.PushValue(), g_CLR_RT_WellKnownTypes.Assembly));
 
     hbObj = stack.TopValue().Dereference();
     hbObj->SetReflection(assemblyIndex);

@@ -159,3 +159,12 @@ class SpiIO
     static bool Write(int spiInstance, unsigned char *writeData, int writeDataSize);
     static int Read(int spiInstance, unsigned char *readData, int maxReadData);
 };
+
+class WireProtocolIO
+{
+  private:
+  public:
+    static bool Initialize();
+    static int Write(const uint8_t *data, size_t dataSize, uint32_t waitMs);
+    static int Read(uint8_t *data, size_t dataSize, uint32_t waitMs);
+};

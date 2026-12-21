@@ -71,24 +71,32 @@ typedef enum ReceiveState
 // backwards compatible with .NETMF
 typedef enum CLR_DBG_Commands_Monitor
 {
-    CLR_DBG_Commands_c_Monitor_Ping                = 0x00000000, // The payload is empty, this command is used to let the other side know we are here...
-    CLR_DBG_Commands_c_Monitor_Message             = 0x00000001, // The payload is composed of the string characters, no zero at the end.
-    CLR_DBG_Commands_c_Monitor_ReadMemory          = 0x00000002,
-    CLR_DBG_Commands_c_Monitor_WriteMemory         = 0x00000003,
-    CLR_DBG_Commands_c_Monitor_CheckMemory         = 0x00000004,
-    CLR_DBG_Commands_c_Monitor_EraseMemory         = 0x00000005,
-    CLR_DBG_Commands_c_Monitor_Execute             = 0x00000006,
-    CLR_DBG_Commands_c_Monitor_Reboot              = 0x00000007,
-    CLR_DBG_Commands_c_Monitor_MemoryMap           = 0x00000008,
-    CLR_DBG_Commands_c_Monitor_ProgramExit         = 0x00000009, // The payload is empty, this command is used to tell the PC of a program termination
-    CLR_DBG_Commands_c_Monitor_CheckSignature      = 0x0000000A,
-    CLR_DBG_Commands_c_Monitor_DeploymentMap       = 0x0000000B,
-    CLR_DBG_Commands_c_Monitor_FlashSectorMap      = 0x0000000C,
-    CLR_DBG_Commands_c_Monitor_OemInfo             = 0x0000000E,
-    CLR_DBG_Commands_c_Monitor_QueryConfiguration  = 0x0000000F,
-    CLR_DBG_Commands_c_Monitor_UpdateConfiguration = 0x00000010,
-    CLR_DBG_Commands_c_Monitor_StorageOperation    = 0x00000011,
-    CLR_DBG_Commands_c_Monitor_TargetInfo          = 0x00000020,
+    CLR_DBG_Commands_c_Monitor_Ping                     = 0x00000000, // The payload is empty, this command is used to let the other side know we are here...
+    CLR_DBG_Commands_c_Monitor_Message                  = 0x00000001, // The payload is composed of the string characters, no zero at the end.
+    CLR_DBG_Commands_c_Monitor_ReadMemory               = 0x00000002,
+    CLR_DBG_Commands_c_Monitor_WriteMemory              = 0x00000003,
+    CLR_DBG_Commands_c_Monitor_CheckMemory              = 0x00000004,
+    CLR_DBG_Commands_c_Monitor_EraseMemory              = 0x00000005,
+    CLR_DBG_Commands_c_Monitor_Execute                  = 0x00000006,
+    CLR_DBG_Commands_c_Monitor_Reboot                   = 0x00000007,
+    CLR_DBG_Commands_c_Monitor_MemoryMap                = 0x00000008,
+    CLR_DBG_Commands_c_Monitor_ProgramExit              = 0x00000009, // The payload is empty, this command is used to tell the PC of a program termination
+    CLR_DBG_Commands_c_Monitor_CheckSignature           = 0x0000000A,
+    CLR_DBG_Commands_c_Monitor_DeploymentMap            = 0x0000000B,
+    CLR_DBG_Commands_c_Monitor_FlashSectorMap           = 0x0000000C,
+    CLR_DBG_Commands_c_Monitor_OemInfo                  = 0x0000000E,
+    CLR_DBG_Commands_c_Monitor_QueryConfiguration       = 0x0000000F,
+    CLR_DBG_Commands_c_Monitor_StorageOperation         = 0x00000011,
+    CLR_DBG_Commands_c_Monitor_ConfigurationInfo        = 0x00000012,
+    CLR_DBG_Commands_c_Monitor_ConfigurationOperation   = 0x00000013,
+    CLR_DBG_Commands_c_Monitor_Authenticate             = 0x00000014, // The payload is the token: uint32 length followed by UTF-8 bytes (max 64). The reply is a uint32 result (0 is OK).
+    CLR_DBG_Commands_c_Monitor_TargetInfo               = 0x00000020,
+
+    // IFU (In-Field Update) commands - only handled when CONFIG_NF_FEATURE_HAS_MCUBOOT is set.
+    CLR_DBG_Commands_c_Monitor_ImageInfo           = 0x00000021, // query MCUboot image/slot state
+    CLR_DBG_Commands_c_Monitor_ImageWrite          = 0x00000022, // chunked write to a target slot
+    CLR_DBG_Commands_c_Monitor_ImageConfirm        = 0x00000023, // confirm the running image
+    CLR_DBG_Commands_c_Monitor_ImageErase          = 0x00000024, // erase the secondary slot}CLR_DBG_Commands_Monitor;
 }CLR_DBG_Commands_Monitor;
 
 // structure for Wire Protocol packet
@@ -160,8 +168,8 @@ typedef enum Monitor_Ping_Source_Flags
     // This flag indicates that the device has a proprietary bootloader.
     Monitor_Ping_c_HasProprietaryBooter =       0x00010000,
 
-    // This flag indicates that the target device is IFU capable.
-    Monitor_Ping_c_IFUCapable =                 0x00020000,
+    // This flag indicates that the device uses MCUboot as its bootloader.
+    Monitor_Ping_c_HasMCUboot =                 0x00020000,
 
     // This flag indicates that the device requires that the configuration block to be erased before updating it.
     Monitor_Ping_c_ConfigBlockRequiresErase =   0x00040000,
@@ -169,7 +177,23 @@ typedef enum Monitor_Ping_Source_Flags
     // This flag indicates that the device has nanoBooter.
     Monitor_Ping_c_HasNanoBooter =              0x00080000,
 
+    // MCUboot image header size (4th position), only meaningful together with Monitor_Ping_c_HasMCUboot.
+    // Reports MCUBOOT_HEADER_SIZE so the debugger can compose a valid MCUboot image (header + TLV
+    // footer) around deployed assemblies instead of writing them as a raw blob.
+    Monitor_Ping_c_HeaderSize_Position =        0x00700000,
+    Monitor_Ping_c_HeaderSize_0x200 =           0x00100000,
+    Monitor_Ping_c_HeaderSize_0x400 =           0x00200000,
+    Monitor_Ping_c_HeaderSize_0x800 =           0x00300000,
+    Monitor_Ping_c_HeaderSize_0x1000 =          0x00400000,
+
 }Monitor_Ping_Source_Flags;
+
+// Default capability flags reported in Monitor_Ping reply for MCUboot targets.
+#if CONFIG_NF_FEATURE_HAS_MCUBOOT
+#define NF_DEFAULT_CAPABILITY_FLAGS (Monitor_Ping_c_HasMCUboot)
+#else
+#define NF_DEFAULT_CAPABILITY_FLAGS (Monitor_Ping_c_HasNanoBooter)
+#endif
 
 // structure to hold nanoFramework release information
 // equivalent with .NETMF MfReleaseInfo

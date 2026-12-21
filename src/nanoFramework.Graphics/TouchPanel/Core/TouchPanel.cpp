@@ -62,7 +62,7 @@ void TouchPanel::PollTouchPoint()
 {
     CLR_INT32 x = 0;
     CLR_INT32 y = 0;
-    TouchPoint *point = NULL;
+    TouchPoint *pTouchPoint = NULL;
     CLR_INT64 time = 0;
 
     TouchPointDevice touchPoint = g_TouchDevice.GetPoint();
@@ -93,31 +93,31 @@ void TouchPanel::PollTouchPoint()
     {
         m_InternalFlags |= Contact_WasDown;
 
-        point = AddTouchPoint(x, y, time);
+        pTouchPoint = AddTouchPoint(x, y, time);
         previousX = x;
         previousY = y;
         x_start_gesture = x;
         y_start_gesture = y;
         x_end_gesture = NOT_SET;
         y_end_gesture = NOT_SET;
-        PostManagedEvent(EVENT_TOUCH, TouchPanelDown, 1, (CLR_UINT32)point);
+        PostManagedEvent(EVENT_TOUCH, TouchPanelDown, 1, (CLR_UINT32)pTouchPoint);
     }
     else if (TOUCH_MOVE)
     {
         touch_move_count++;
         if ((abs(x - previousX) > 2 && abs(y - previousY) > 2))
         {
-            point = AddTouchPoint(x, y, time);
+            pTouchPoint = AddTouchPoint(x, y, time);
             previousX = x;
             previousY = y;
-            PostManagedEvent(EVENT_TOUCH, TouchPanelMove, 1, (CLR_UINT32)point);
+            PostManagedEvent(EVENT_TOUCH, TouchPanelMove, 1, (CLR_UINT32)pTouchPoint);
         }
     }
     else if (TOUCH_UP)
     {
         m_InternalFlags &= ~Contact_WasDown;
 
-        point = AddTouchPoint(x, y, time);
+        pTouchPoint = AddTouchPoint(x, y, time);
         previousX = x;
         previousY = y;
         x_end_gesture = x;
@@ -126,10 +126,10 @@ void TouchPanel::PollTouchPoint()
         // Only send a move event on touch up if we have more than two previous touch down events
         if (touch_move_count > 2 && (abs(x - previousX) > 2 && abs(y - previousY) > 2))
         {
-            PostManagedEvent(EVENT_TOUCH, TouchPanelMove, 1, (CLR_UINT32)point);
+            PostManagedEvent(EVENT_TOUCH, TouchPanelMove, 1, (CLR_UINT32)pTouchPoint);
             touch_move_count = 0;
         }
-        PostManagedEvent(EVENT_TOUCH, TouchPanelUp, 1, (CLR_UINT32)point);
+        PostManagedEvent(EVENT_TOUCH, TouchPanelUp, 1, (CLR_UINT32)pTouchPoint);
         m_InternalFlags &= ~Contact_WasDown;
 
         SimpleTouchGesture detectedGesture = GestureDetect(x_start_gesture, y_start_gesture);

@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright (c) .NET Foundation and Contributors
 // Portions Copyright (c) Microsoft Corporation.  All rights reserved.
 // See LICENSE file in the project root for full license information.
@@ -6,6 +6,15 @@
 #include "CorLib.h"
 
 //--//
+
+static CLR_RT_Thread *ManagedCurrentThread(CLR_RT_StackFrame &stack)
+{
+#if defined(NANOCLR_ENABLE_SOURCELEVELDEBUGGING)
+    return stack.m_owningThread->m_realThread;
+#else
+    return stack.m_owningThread;
+#endif
+}
 
 HRESULT Library_corlib_native_System_Threading_Thread::_ctor___VOID__SystemThreadingThreadStart(
     CLR_RT_StackFrame &stack)
@@ -24,10 +33,11 @@ HRESULT Library_corlib_native_System_Threading_Thread::_ctor___VOID__SystemThrea
     pThis[FIELD___id].NumericByRef().s4 = g_CLR_RT_ExecutionEngine.GetNextThreadId();
 
 #if defined(NANOCLR_APPDOMAINS)
-    NANOCLR_CHECK_HRESULT(CLR_RT_ObjectToEvent_Source::CreateInstance(
-        g_CLR_RT_ExecutionEngine.GetCurrentAppDomain(),
-        *pThis,
-        pThis[FIELD___appDomain]));
+    NANOCLR_CHECK_HRESULT(
+        CLR_RT_ObjectToEvent_Source::CreateInstance(
+            g_CLR_RT_ExecutionEngine.GetCurrentAppDomain(),
+            *pThis,
+            pThis[FIELD___appDomain]));
     NANOCLR_NOCLEANUP();
 #else
     NANOCLR_NOCLEANUP_NOLABEL();
@@ -48,7 +58,7 @@ HRESULT Library_corlib_native_System_Threading_Thread::Start___VOID(CLR_RT_Stack
     // Don't start twice...
     //
     NANOCLR_CHECK_HRESULT(GetThread(stack, th, false, false));
-    if (th != NULL)
+    if (th != nullptr)
     {
         NANOCLR_SET_AND_LEAVE(CLR_E_INVALID_PARAMETER);
     }
@@ -168,7 +178,7 @@ HRESULT Library_corlib_native_System_Threading_Thread::get_Priority___SystemThre
     pri = pThis[FIELD___priority].NumericByRef().s4;
 
     // Here we check consistency of values stored in C# and internal thread objects.
-    // Get thread associated with C# thread object. It might be NULL if thread was not started.
+    // Get thread associated with C# thread object. It might be nullptr if thread was not started.
     NANOCLR_CHECK_HRESULT(GetThread(stack, th, false, false));
 
     // If thread was started, then we use priority from the CLR_RT_Thread.
@@ -177,7 +187,7 @@ HRESULT Library_corlib_native_System_Threading_Thread::get_Priority___SystemThre
     // 2. Sub-thread with different priority may have been created in
     // Library_spot_native_Microsoft_SPOT_ExecutionConstraint::Install___STATIC__VOID__I4__I4
 
-    if (th != NULL)
+    if (th != nullptr)
     {
         pri = th->GetThreadPriority();
 
@@ -272,7 +282,7 @@ HRESULT Library_corlib_native_System_Threading_Thread::get_IsAlive___BOOLEAN(CLR
 
     GetThread(stack, th, false, false);
 
-    stack.SetResult_Boolean(th != NULL && th->m_status != CLR_RT_Thread::TH_S_Terminated);
+    stack.SetResult_Boolean(th != nullptr && th->m_status != CLR_RT_Thread::TH_S_Terminated);
 
     NANOCLR_NOCLEANUP_NOLABEL();
 }
@@ -331,7 +341,7 @@ HRESULT Library_corlib_native_System_Threading_Thread::get_ThreadState___SystemT
 
     NANOCLR_CHECK_HRESULT(GetThread(stack, th, false, false));
 
-    if (th == NULL)
+    if (th == nullptr)
     {
         val = 8; // Unstarted
     }
@@ -425,9 +435,11 @@ HRESULT Library_corlib_native_System_Threading_Thread::SpinWait___STATIC__VOID__
     CLR_INT32 iterations = stack.m_arguments[0].NumericByRef().s4;
 
     // basically do nothing, except loop until reaching 0
-    for (; iterations == 0; iterations--)
+    for (; iterations > 0; iterations--)
     {
-#ifndef VIRTUAL_DEVICE
+#if defined(VIRTUAL_DEVICE)
+        YieldProcessor();
+#else
         __asm("nop");
 #endif
     }
@@ -441,15 +453,9 @@ HRESULT Library_corlib_native_System_Threading_Thread::get_CurrentThread___STATI
     NATIVE_PROFILE_CLR_CORE();
     NANOCLR_HEADER();
 
-    CLR_RT_Thread *thread = stack.m_owningThread;
+    CLR_RT_Thread *thread = ManagedCurrentThread(stack);
     CLR_RT_HeapBlock &top = stack.PushValueAndClear();
     CLR_RT_HeapBlock *pRes;
-
-#if defined(NANOCLR_ENABLE_SOURCELEVELDEBUGGING)
-    // If we are a thread spawned by the debugger to perform evaluations,
-    // return the thread object that correspond to thread that has focus in debugger.
-    thread = thread->m_realThread;
-#endif //#if defined(NANOCLR_ENABLE_SOURCELEVELDEBUGGING)
 
     // Find an existing managed thread, if it exists
     // making sure to only return the managed object association with the current appdomain
@@ -458,7 +464,7 @@ HRESULT Library_corlib_native_System_Threading_Thread::get_CurrentThread___STATI
     {
         CLR_RT_HeapBlock *pManagedThread = src->m_objectPtr;
         bool fFound = false;
-        _ASSERTE(pManagedThread != NULL);
+        _ASSERTE(pManagedThread != nullptr);
 
 #if defined(NANOCLR_APPDOMAINS)
         {
@@ -488,40 +494,22 @@ HRESULT Library_corlib_native_System_Threading_Thread::get_CurrentThread___STATI
     // for the data before the thread is started.  Once the thread is started, they are copied over to the unmanaged
     // thread object and no longer used.  The managed object is then used simply as a wrapper for the unmanaged thread.
     // Therefore, it is safe to simply make another managed thread here.
-    NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(top, g_CLR_RT_WellKnownTypes.m_Thread));
+    NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(top, g_CLR_RT_WellKnownTypes.Thread));
 
     pRes = top.Dereference();
 
     NANOCLR_CHECK_HRESULT(CLR_RT_ObjectToEvent_Source::CreateInstance(thread, *pRes, pRes[FIELD___thread]));
 
 #if defined(NANOCLR_APPDOMAINS)
-    NANOCLR_CHECK_HRESULT(CLR_RT_ObjectToEvent_Source::CreateInstance(
-        g_CLR_RT_ExecutionEngine.GetCurrentAppDomain(),
-        *pRes,
-        pRes[FIELD___appDomain]));
+    NANOCLR_CHECK_HRESULT(
+        CLR_RT_ObjectToEvent_Source::CreateInstance(
+            g_CLR_RT_ExecutionEngine.GetCurrentAppDomain(),
+            *pRes,
+            pRes[FIELD___appDomain]));
 #endif
 
     NANOCLR_NOCLEANUP();
 }
-
-#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
-
-HRESULT Library_corlib_native_System_Threading_Thread::GetDomain___STATIC__SystemAppDomain(CLR_RT_StackFrame &stack)
-{
-    NATIVE_PROFILE_CLR_CORE();
-    NANOCLR_HEADER();
-
-#if !defined(NANOCLR_APPDOMAINS)
-    NANOCLR_SET_AND_LEAVE(stack.NotImplementedStub());
-#else
-    CLR_RT_AppDomain *appDomain = g_CLR_RT_ExecutionEngine.GetCurrentAppDomain();
-
-    NANOCLR_CHECK_HRESULT(appDomain->GetManagedObject(stack.PushValue()));
-#endif
-
-    NANOCLR_NOCLEANUP();
-}
-#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 
 //--//
 
@@ -567,8 +555,8 @@ HRESULT Library_corlib_native_System_Threading_Thread::GetThread(
     NANOCLR_HEADER();
     CLR_RT_ObjectToEvent_Source *src = GetThreadReference(stack);
 
-    th = (src == NULL) ? NULL : (CLR_RT_Thread *)src->m_eventPtr;
-    if (th == NULL)
+    th = (src == nullptr) ? nullptr : (CLR_RT_Thread *)src->m_eventPtr;
+    if (th == nullptr)
     {
         if (mustBeStarted)
         {
@@ -617,4 +605,24 @@ HRESULT Library_corlib_native_System_Threading_Thread::Join(CLR_RT_StackFrame &s
     stack.SetResult_Boolean(fRes);
 
     NANOCLR_NOCLEANUP();
+}
+
+HRESULT Library_corlib_native_System_Threading_Thread::get_ThreadSlot___STATIC__OBJECT(CLR_RT_StackFrame &stack)
+{
+    NATIVE_PROFILE_CLR_CORE();
+    NANOCLR_HEADER();
+
+    stack.PushValueAndAssign(ManagedCurrentThread(stack)->m_threadSlot);
+
+    NANOCLR_NOCLEANUP_NOLABEL();
+}
+
+HRESULT Library_corlib_native_System_Threading_Thread::set_ThreadSlot___STATIC__VOID__OBJECT(CLR_RT_StackFrame &stack)
+{
+    NATIVE_PROFILE_CLR_CORE();
+    NANOCLR_HEADER();
+
+    ManagedCurrentThread(stack)->m_threadSlot.Assign(stack.Arg0());
+
+    NANOCLR_NOCLEANUP_NOLABEL();
 }

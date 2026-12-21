@@ -162,7 +162,7 @@ list(APPEND RP2XXX_SOURCES
             ${CMAKE_SOURCE_DIR}/targets/RaspberryPi/${TARGET_FAMILY}/Target_Common.c
             ${CMAKE_SOURCE_DIR}/targets/RaspberryPi/${TARGET_FAMILY}/tinyusb_cdc_descriptor.c
             ${CMAKE_SOURCE_DIR}/targets/RaspberryPi/${TARGET_FAMILY}/Wifi_cyw43.cpp
-            ${CMAKE_SOURCE_DIR}/targets/RaspberryPi/${TARGET_FAMILY}/WireProtocol_HAL_Interface.c
+            ${CMAKE_SOURCE_DIR}/targets/RaspberryPi/${TARGET_FAMILY}/WireProtocol_HAL_Interface.cpp
             ${CMAKE_SOURCE_DIR}/targets/RaspberryPi/${TARGET_FAMILY}/wp_Communications.c
 )
 

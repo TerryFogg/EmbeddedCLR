@@ -19,8 +19,6 @@ list(APPEND ESP32_Sources
             ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/targetPAL_Timer.cpp
             ${CMAKE_SOURCE_DIR}/targets/Espressif/common/core/Target_BlockStorage_ESP32FlashDriver.c
 
-            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/WireProtocol/WireProtocol_HAL_Interface.cpp
-            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/WireProtocol/WireProtocol_ReceiverThread.cpp
             ${CMAKE_SOURCE_DIR}/targets/Espressif/common/nanoFramework.System.IO.Hashing/nf_sys_io_hashing_System_IO_Hashing_Crc32.cpp
    
             ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}/board.cpp
@@ -40,7 +38,6 @@ list(APPEND ESP32_Includes
             ${CMAKE_SOURCE_DIR}/targets/Espressif/common/Core
             ${CMAKE_SOURCE_DIR}/targets/Espressif/common/FileSystem
             ${CMAKE_SOURCE_DIR}/targets/Espressif/common/Network
-            ${CMAKE_SOURCE_DIR}/targets/Espressif/common/WireProtocol
             ${CMAKE_SOURCE_DIR}/targets/Espressif/common/include
             ${CMAKE_SOURCE_DIR}/targets/Espressif/${TARGET_SERIES}
             ${CMAKE_SOURCE_DIR}/targets/Espressif/common/nanoFramework.System.IO.Hashing
@@ -69,6 +66,7 @@ list(APPEND IDF_INCLUDES
             ${ESP32_IDF_PATH}/components/esp_driver_ledc/include
             ${ESP32_IDF_PATH}/components/esp_driver_spi/include
             ${ESP32_IDF_PATH}/components/esp_driver_uart/include
+            ${ESP32_IDF_PATH}/components/esp_driver_usb_serial_jtag/include
             ${ESP32_IDF_PATH}/components/esp_hw_support/include
             ${ESP32_IDF_PATH}/components/esp_hw_support/dma/include
             ${ESP32_IDF_PATH}/components/esp_hw_support/include/soc

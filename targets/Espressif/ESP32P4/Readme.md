@@ -76,3 +76,12 @@
 | GPIO54 | WIFI(Reserved)                    |                |
 
 
+# Touch Event (PostManagedEvent)
+
+```mermaid
+packet-beta
+    0-7: "subCategory (8 bits) Down/Move/Up"
+    8-15: "category (8 bits) Event_TOUCH"
+    16-31: "data1 (16 bits)"
+```
+

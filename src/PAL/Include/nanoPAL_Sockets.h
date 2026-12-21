@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) .NET Foundation and Contributors
 // Portions Copyright (c) Microsoft Corporation.  All rights reserved.
 // See LICENSE file in the project root for full license information.
@@ -110,7 +110,7 @@ typedef unsigned char u_char;
 typedef unsigned short u_short;
 typedef unsigned int u_int;
 typedef unsigned long u_long;
-typedef unsigned __int64 u_int64;
+typedef uint64_t u_int64;
 //
 //
 // unspecified
@@ -229,9 +229,9 @@ typedef int SOCK_SOCKET;
 
 #define SOCK__IOW(x, y, t) (SOCK_IOC_IN | (((long)sizeof(t) & SOCK_IOCPARM_MASK) << 16) | ((x) << 8) | (y))
 //
-#define SOCK_FIONREAD SOCK__IOR('f', 127, u_long) /* get # bytes to read */
-#define SOCK_FIONBIO  SOCK__IOW('f', 126, u_long) /* set/clear non-blocking i/o */
-#define SOCK_FIOASYNC SOCK__IOW('f', 125, u_long) /* set/clear async i/o */
+#define SOCK_FIONREAD SOCK__IOR('f', 127, uint32_t) /* get # bytes to read */
+#define SOCK_FIONBIO  SOCK__IOW('f', 126, uint32_t) /* set/clear non-blocking i/o */
+#define SOCK_FIOASYNC SOCK__IOW('f', 125, uint32_t) /* set/clear async i/o */
 //
 
 #define SOCK_FD_SETSIZE 256
@@ -269,7 +269,7 @@ typedef struct GNU_PACKED SOCK_in_addr
             u_short s_w1, s_w2;
         } S_un_w;
 
-        u_long S_addr;
+        uint32_t S_addr;
     } S_un;
 } SOCK_in_addr;
 
@@ -287,9 +287,9 @@ CT_ASSERT_UNIQUE_NAME(sizeof(SOCK_sockaddr_in) == 16, SOCK_SOCKADDR_IN)
 typedef struct GNU_PACKED SOCK_in_addr6
 {
     union {
-        uint32_t u32_addr[4];
-        uint16_t u16_addr[8];
-        uint8_t u8_addr[16];
+        u32_t u32_addr[4];
+        u16_t u16_addr[8];
+        u8_t u8_addr[16];
     } un;
 } SOCK_in_addr6;
 
@@ -298,7 +298,7 @@ typedef struct GNU_PACKED SOCK_sockaddr_in6
     short sin_family;
     u_short sin_port;
     SOCK_in_addr6 sin_addr;
-    uint32_t scopeId;
+    u32_t scopeId;
 } SOCK_sockaddr_in6;
 
 CT_ASSERT_UNIQUE_NAME(sizeof(SOCK_sockaddr_in6) == 24, SOCK_SOCKADDR_IN6)
@@ -337,28 +337,6 @@ typedef struct SOCK_discoveryinfo
 
 #ifndef SOCKET_READ_PEEK_OPTION
 #define SOCKET_READ_PEEK_OPTION 2
-#endif
-
-#ifndef DEBUG_SOCKET_PORT
-#define DEBUG_SOCKET_PORT 26000
-#endif
-
-#ifndef SOCK_DISCOVERY_MULTICAST_PORT
-#define SOCK_DISCOVERY_MULTICAST_PORT 26001
-#endif
-
-// A multicast address is an IP address which belongs to classe D included in the range between 224.0.0.0 and
-// 239.255.255.255
-#ifndef SOCK_DISCOVERY_MULTICAST_IPADDR
-#define SOCK_DISCOVERY_MULTICAST_IPADDR SOCK_MAKE_IP_ADDR(234, 102, 98, 44)
-#endif
-
-#ifndef SOCK_DISCOVERY_MULTICAST_IPADDR_SND
-#define SOCK_DISCOVERY_MULTICAST_IPADDR_SND SOCK_MAKE_IP_ADDR(234, 102, 98, 45)
-#endif
-
-#ifndef SOCK_DISCOVERY_MULTICAST_TOKEN
-#define SOCK_DISCOVERY_MULTICAST_TOKEN "DOTNETMF"
 #endif
 
 #define SOCKET_EVENT_WAIT_FOREVER          0xFFFFFFFF
@@ -536,10 +514,6 @@ __inline void SOCK_FD_CLR(int y, SOCK_fd_set *x)
 
 #endif // NANOCLR_SOCK_STRUCTURES
 
-#ifndef DEBUG_SOCKET_PORT // default debug socket port
-#define DEBUG_SOCKET_PORT 26000
-#endif
-
 // struct HAL_Configuration_NetworkInterface;
 struct HAL_Configuration_Wireless80211;
 
@@ -600,22 +574,6 @@ typedef enum __nfpack NetworkChange_NetworkEvents
 } NetworkChange_NetworkEvents;
 
 void Network_PostEvent(unsigned int eventType, unsigned int flags, unsigned int index);
-
-//--//
-// Debugger Methods
-bool SOCKETS_DbgInitialize(int ComPortNum);
-bool SOCKETS_DbgUninitialize(int ComPortNum);
-int SOCKETS_Write(int ComPortNum, const char *Data, size_t size);
-int SOCKETS_Read(int ComPortNum, char *Data, size_t size);
-bool SOCKETS_Flush(int ComPortNum);
-bool SOCKETS_UpgradeToSsl(
-    int ComPortNum,
-    const uint8_t *pCACert,
-    uint32_t caCertLen,
-    const uint8_t *pDeviceCert,
-    uint32_t deviceCertLen,
-    LPCSTR szTargetHost);
-bool SOCKETS_IsUsingSsl(int32_t ComPortNum);
 
 void SOCKETS_CloseConnections();
 // RTIP
@@ -680,9 +638,27 @@ typedef void (*SSL_DATE_TIME_FUNC)(DATE_TIME_INFO *pdt);
 
 #define SSL_RESULT__WOULD_BLOCK -2
 
+enum SslError
+{
+    SslError_None = 0,
+    SslError_NoFreeContext = 1,
+    SslError_OutOfMemory = 2,
+    SslError_DrbgSeedFailed = 3,
+    SslError_ConfigDefaultsFailed = 4,
+    SslError_UnsupportedProtocolVersion = 5,
+    SslError_PrivateKeyParseFailed = 6,
+    SslError_CertificateParseFailed = 7,
+    SslError_OwnCertConfigFailed = 8,
+    SslError_SetupFailed = 9,
+    SslError_HandshakeBadContext = 10,
+    SslError_HandshakeSetHostname = 11,
+    SslError_HandshakeCertVerifyFailed = 12,
+    SslError_HandshakeFailed = 13,
+};
+
 bool SSL_Initialize();
 bool SSL_Uninitialize();
-bool SSL_ServerInit(
+SslError SSL_ServerInit(
     int sslMode,
     int sslVerify,
     const char *certificate,
@@ -694,7 +670,7 @@ bool SSL_ServerInit(
     int &sslContextHandle,
     bool useDeviceCertificate);
 
-bool SSL_ClientInit(
+SslError SSL_ClientInit(
     int sslMode,
     int sslVerify,
     const char *certificate,
@@ -708,8 +684,8 @@ bool SSL_ClientInit(
 
 bool SSL_AddCertificateAuthority(int sslContextHandle, const char *certificate, int certLength);
 bool SSL_ExitContext(int sslContextHandle);
-int SSL_Accept(int socket, int sslContextHandle);
-int SSL_Connect(int socket, const char *szTargetHost, int sslContextHandle);
+SslError SSL_Accept(int socket, int sslContextHandle, int *mbedtlsCode);
+SslError SSL_Connect(int socket, const char *szTargetHost, int sslContextHandle, int *mbedtlsCode);
 int SSL_Write(int socket, const char *Data, size_t size);
 int SSL_Read(int socket, char *Data, size_t size);
 int SSL_CloseSocket(int socket);

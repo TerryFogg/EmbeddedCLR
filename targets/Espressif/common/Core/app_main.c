@@ -41,6 +41,7 @@
 
 #include <stdbool.h>
 
+
 extern void CLRStartupThread(void const *argument);
 static void receiver_task(void *pvParameter);
 static void main_task(void *pvParameter);
@@ -52,6 +53,7 @@ void app_main()
     UBaseType_t taskPriority = 5;
 
     InitializeBoard();
+
     bool WaitForDebugger = WaitForDebug();
     StartUITask();
 

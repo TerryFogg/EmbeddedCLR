@@ -7,8 +7,7 @@
             "type": "default",
             "command": "${env.COMSPEC}",
             "args": [
-                "python -m esptool --chip esp32p4 -p COM3 --baud 460800 --before default_reset --after hard_reset erase_flash"
-            ]
+                "python -m esptool --chip esp32p4 -p COM3 --baud 460800 --before default_reset --after hard_reset erase_flash"            ]
         },
         {
             "taskLabel": "VERIFY ESP32-P4",

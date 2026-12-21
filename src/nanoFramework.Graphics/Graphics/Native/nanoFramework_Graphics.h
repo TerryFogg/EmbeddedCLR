@@ -1,7 +1,14 @@
-﻿//
-// Copyright (c) .NET Foundation and Contributors
-// See LICENSE file in the project root for full license information.
+﻿//-----------------------------------------------------------------------------
 //
+//                   ** WARNING! **
+//    This file was generated automatically by a tool.
+//    Re-running the tool will overwrite this file.
+//    You should copy this file to a custom location
+//    before adding any customization in the copy to
+//    prevent loss of your changes when the tool is
+//    re-run.
+//
+//-----------------------------------------------------------------------------
 
 #ifndef NANOFRAMEWORK_GRAPHICS_H
 #define NANOFRAMEWORK_GRAPHICS_H
@@ -11,8 +18,78 @@
 #include <nanoPackStruct.h>
 #include <corlib_native.h>
 
-// This is added as well from the copy/paste of the stub
+
 #include "Graphics.h"
+
+typedef enum __nfpack Dock
+{
+    Dock_Left = 0,
+    Dock_Top = 1,
+    Dock_Right = 2,
+    Dock_Bottom = 3,
+} Dock;
+
+typedef enum __nfpack Orientation
+{
+    Orientation_Horizontal = 0,
+    Orientation_Vertical = 1,
+} Orientation;
+
+typedef enum __nfpack ScrollingStyle
+{
+    ScrollingStyle_First = 0,
+    ScrollingStyle_LineByLine = 0,
+    ScrollingStyle_PageByPage = 1,
+    ScrollingStyle_Last = 1,
+} ScrollingStyle;
+
+typedef enum __nfpack HorizontalAlignment
+{
+    HorizontalAlignment_Left = 0,
+    HorizontalAlignment_Center = 1,
+    HorizontalAlignment_Right = 2,
+    HorizontalAlignment_Stretch = 3,
+} HorizontalAlignment;
+
+typedef enum __nfpack BrushMappingMode
+{
+    BrushMappingMode_Absolute = 0,
+    BrushMappingMode_RelativeToBoundingBox = 1,
+} BrushMappingMode;
+
+typedef enum __nfpack Stretch
+{
+    Stretch_None = 0,
+    Stretch_Fill = 1,
+} Stretch;
+
+typedef enum __nfpack TextAlignment
+{
+    TextAlignment_Left = 0,
+    TextAlignment_Center = 1,
+    TextAlignment_Right = 2,
+} TextAlignment;
+
+typedef enum __nfpack TextTrimming
+{
+    TextTrimming_CharacterEllipsis = 0,
+    TextTrimming_None = 1,
+    TextTrimming_WordEllipsis = 2,
+} TextTrimming;
+
+typedef enum __nfpack Direction
+{
+    Direction_TopToBottom = 0,
+    Direction_BottomToTop = 1,
+} Direction;
+
+typedef enum __nfpack SizeToContent
+{
+    SizeToContent_Manual = 0,
+    SizeToContent_Width = 1,
+    SizeToContent_Height = 2,
+    SizeToContent_WidthAndHeight = 3,
+} SizeToContent;
 
 typedef enum __nfpack UIElement_Flags
 {
@@ -32,6 +109,29 @@ typedef enum __nfpack UIElement_Flags
     UIElement_Flags_IsVisibleCache = 32768,
 } UIElement_Flags;
 
+typedef enum __nfpack VerticalAlignment
+{
+    VerticalAlignment_Top = 0,
+    VerticalAlignment_Center = 1,
+    VerticalAlignment_Bottom = 2,
+    VerticalAlignment_Stretch = 3,
+} VerticalAlignment;
+
+typedef enum __nfpack Visibility
+{
+    Visibility_Visible = 0,
+    Visibility_Hidden = 1,
+    Visibility_Collapsed = 2,
+} Visibility;
+
+typedef enum __nfpack Bitmap_BitmapImageType
+{
+    Bitmap_BitmapImageType_NanoCLRBitmap = 0,
+    Bitmap_BitmapImageType_Gif = 1,
+    Bitmap_BitmapImageType_Jpeg = 2,
+    Bitmap_BitmapImageType_Bmp = 3,
+} Bitmap_BitmapImageType;
+
 typedef enum __nfpack DrawTextOptions
 {
     DrawTextOptions_None = 0,
@@ -49,13 +149,273 @@ typedef enum __nfpack DrawTextOptions
     DrawTextOptions_TrimmingMask = 72,
 } DrawTextOptions;
 
-/* moved to Display.h for convenience
-typedef enum __nfpack GraphicDriverCommandType
+// Moved to Display.h for convenience
+//typedef enum __nfpack GraphicDriverCommandType
+//{
+//    GraphicDriverCommandType_Sleep = 0,
+//    GraphicDriverCommandType_Command = 1,
+//} GraphicDriverCommandType;
+
+typedef enum __nfpack Button
 {
-    GraphicDriverCommandType_Sleep = 0,
-    GraphicDriverCommandType_Command = 1,
-} GraphicDriverCommandType;
-*/
+    Button_None = 0,
+    Button_VK_LBUTTON = 1,
+    Button_VK_RBUTTON = 2,
+    Button_VK_CANCEL = 3,
+    Button_VK_MBUTTON = 4,
+    Button_VK_XBUTTON1 = 5,
+    Button_VK_XBUTTON2 = 6,
+    Button_VK_BACK = 8,
+    Button_VK_TAB = 9,
+    Button_VK_CLEAR = 12,
+    Button_VK_RETURN = 13,
+    Button_VK_SHIFT = 16,
+    Button_VK_CONTROL = 17,
+    Button_VK_MENU = 18,
+    Button_VK_PAUSE = 19,
+    Button_VK_CAPITAL = 20,
+    Button_VK_KANA = 21,
+    Button_VK_HANGEUL = 21,
+    Button_VK_HANGUL = 21,
+    Button_VK_JUNJA = 23,
+    Button_VK_FINAL = 24,
+    Button_VK_HANJA = 25,
+    Button_VK_KANJI = 25,
+    Button_VK_ESCAPE = 27,
+    Button_VK_CONVERT = 28,
+    Button_VK_NONCONVERT = 29,
+    Button_VK_ACCEPT = 30,
+    Button_VK_MODECHANGE = 31,
+    Button_VK_SPACE = 32,
+    Button_VK_PRIOR = 33,
+    Button_VK_NEXT = 34,
+    Button_VK_END = 35,
+    Button_VK_HOME = 36,
+    Button_VK_LEFT = 37,
+    Button_VK_UP = 38,
+    Button_VK_RIGHT = 39,
+    Button_VK_DOWN = 40,
+    Button_VK_SELECT = 41,
+    Button_VK_PRINT = 42,
+    Button_VK_EXECUTE = 43,
+    Button_VK_SNAPSHOT = 44,
+    Button_VK_INSERT = 45,
+    Button_VK_DELETE = 46,
+    Button_VK_HELP = 47,
+    Button_VK_0 = 48,
+    Button_VK_1 = 49,
+    Button_VK_2 = 50,
+    Button_VK_3 = 51,
+    Button_VK_4 = 52,
+    Button_VK_5 = 53,
+    Button_VK_6 = 54,
+    Button_VK_7 = 55,
+    Button_VK_8 = 56,
+    Button_VK_9 = 57,
+    Button_VK_A = 65,
+    Button_VK_B = 66,
+    Button_VK_C = 67,
+    Button_VK_D = 68,
+    Button_VK_E = 69,
+    Button_VK_F = 70,
+    Button_VK_G = 71,
+    Button_VK_H = 72,
+    Button_VK_I = 73,
+    Button_VK_J = 74,
+    Button_VK_K = 75,
+    Button_VK_L = 76,
+    Button_VK_M = 77,
+    Button_VK_N = 78,
+    Button_VK_O = 79,
+    Button_VK_P = 80,
+    Button_VK_Q = 81,
+    Button_VK_R = 82,
+    Button_VK_S = 83,
+    Button_VK_T = 84,
+    Button_VK_U = 85,
+    Button_VK_V = 86,
+    Button_VK_W = 87,
+    Button_VK_X = 88,
+    Button_VK_Y = 89,
+    Button_VK_Z = 90,
+    Button_VK_LWIN = 91,
+    Button_VK_RWIN = 92,
+    Button_VK_APPS = 93,
+    Button_VK_SLEEP = 95,
+    Button_VK_NUMPAD0 = 96,
+    Button_VK_NUMPAD1 = 97,
+    Button_VK_NUMPAD2 = 98,
+    Button_VK_NUMPAD3 = 99,
+    Button_VK_NUMPAD4 = 100,
+    Button_VK_NUMPAD5 = 101,
+    Button_VK_NUMPAD6 = 102,
+    Button_VK_NUMPAD7 = 103,
+    Button_VK_NUMPAD8 = 104,
+    Button_VK_NUMPAD9 = 105,
+    Button_VK_MULTIPLY = 106,
+    Button_VK_ADD = 107,
+    Button_VK_SEPARATOR = 108,
+    Button_VK_SUBTRACT = 109,
+    Button_VK_DECIMAL = 110,
+    Button_VK_DIVIDE = 111,
+    Button_VK_F1 = 112,
+    Button_VK_F2 = 113,
+    Button_VK_F3 = 114,
+    Button_VK_F4 = 115,
+    Button_VK_F5 = 116,
+    Button_VK_F6 = 117,
+    Button_VK_F7 = 118,
+    Button_VK_F8 = 119,
+    Button_VK_F9 = 120,
+    Button_VK_F10 = 121,
+    Button_VK_F11 = 122,
+    Button_VK_F12 = 123,
+    Button_VK_F13 = 124,
+    Button_VK_F14 = 125,
+    Button_VK_F15 = 126,
+    Button_VK_F16 = 127,
+    Button_VK_F17 = 128,
+    Button_VK_F18 = 129,
+    Button_VK_F19 = 130,
+    Button_VK_F20 = 131,
+    Button_VK_F21 = 132,
+    Button_VK_F22 = 133,
+    Button_VK_F23 = 134,
+    Button_VK_F24 = 135,
+    Button_VK_NUMLOCK = 144,
+    Button_VK_SCROLL = 145,
+    Button_VK_LSHIFT = 160,
+    Button_VK_RSHIFT = 161,
+    Button_VK_LCONTROL = 162,
+    Button_VK_RCONTROL = 163,
+    Button_VK_LMENU = 164,
+    Button_VK_RMENU = 165,
+    Button_VK_BROWSER_BACK = 166,
+    Button_VK_BROWSER_FORWARD = 167,
+    Button_VK_BROWSER_REFRESH = 168,
+    Button_VK_BROWSER_STOP = 169,
+    Button_VK_BROWSER_SEARCH = 170,
+    Button_VK_BROWSER_FAVORITES = 171,
+    Button_VK_BROWSER_HOME = 172,
+    Button_VK_VOLUME_MUTE = 173,
+    Button_VK_VOLUME_DOWN = 174,
+    Button_VK_VOLUME_UP = 175,
+    Button_VK_MEDIA_NEXT_TRACK = 176,
+    Button_VK_MEDIA_PREV_TRACK = 177,
+    Button_VK_MEDIA_STOP = 178,
+    Button_VK_MEDIA_PLAY_PAUSE = 179,
+    Button_VK_LAUNCH_MAIL = 180,
+    Button_VK_LAUNCH_MEDIA_SELECT = 181,
+    Button_VK_LAUNCH_APP1 = 182,
+    Button_VK_LAUNCH_APP2 = 183,
+    Button_VK_OEM_1 = 186,
+    Button_VK_OEM_PLUS = 187,
+    Button_VK_OEM_COMMA = 188,
+    Button_VK_OEM_MINUS = 189,
+    Button_VK_OEM_PERIOD = 190,
+    Button_VK_OEM_2 = 191,
+    Button_VK_OEM_3 = 192,
+    Button_VK_OEM_4 = 219,
+    Button_VK_OEM_5 = 220,
+    Button_VK_OEM_6 = 221,
+    Button_VK_OEM_7 = 222,
+    Button_VK_OEM_8 = 223,
+    Button_VK_OEM_AX = 225,
+    Button_VK_OEM_102 = 226,
+    Button_VK_ICO_HELP = 227,
+    Button_VK_ICO_00 = 228,
+    Button_VK_PROCESSKEY = 229,
+    Button_VK_ICO_CLEAR = 230,
+    Button_VK_PACKET = 231,
+    Button_VK_OEM_RESET = 233,
+    Button_VK_OEM_JUMP = 234,
+    Button_VK_OEM_PA1 = 235,
+    Button_VK_OEM_PA2 = 236,
+    Button_VK_OEM_PA3 = 237,
+    Button_VK_OEM_WSCTRL = 238,
+    Button_VK_OEM_CUSEL = 239,
+    Button_VK_OEM_ATTN = 240,
+    Button_VK_OEM_FINISH = 241,
+    Button_VK_OEM_COPY = 242,
+    Button_VK_OEM_AUTO = 243,
+    Button_VK_OEM_ENLW = 244,
+    Button_VK_ATTN = 246,
+    Button_VK_CRSEL = 247,
+    Button_VK_EXSEL = 248,
+    Button_VK_EREOF = 249,
+    Button_VK_PLAY = 250,
+    Button_VK_ZOOM = 251,
+    Button_VK_NONAME = 252,
+    Button_VK_PA1 = 253,
+    Button_VK_OEM_CLEAR = 254,
+    Button_VK_SEMICOLON = 186,
+    Button_VK_EQUAL = 187,
+    Button_VK_COMMA = 188,
+    Button_VK_HYPHEN = 189,
+    Button_VK_PERIOD = 190,
+    Button_VK_SLASH = 191,
+    Button_VK_BACKQUOTE = 192,
+    Button_VK_LBRACKET = 219,
+    Button_VK_BACKSLASH = 220,
+    Button_VK_RBRACKET = 221,
+    Button_VK_APOSTROPHE = 222,
+    Button_VK_OFF = 223,
+    Button_VK_DBE_ALPHANUMERIC = 240,
+    Button_VK_DBE_KATAKANA = 241,
+    Button_VK_DBE_HIRAGANA = 242,
+    Button_VK_DBE_SBCSCHAR = 243,
+    Button_VK_DBE_DBCSCHAR = 244,
+    Button_VK_DBE_ROMAN = 245,
+    Button_VK_DBE_NOROMAN = 246,
+    Button_VK_DBE_ENTERWORDREGISTERMODE = 247,
+    Button_VK_DBE_ENTERIMECONFIGMODE = 248,
+    Button_VK_DBE_FLUSHSTRING = 249,
+    Button_VK_DBE_CODEINPUT = 250,
+    Button_VK_DBE_NOCODEINPUT = 251,
+    Button_VK_DBE_DETERMINESTRING = 252,
+    Button_VK_DBE_ENTERDLGCONVERSIONMODE = 253,
+    Button_LastSystemDefinedButton = 272,
+    Button_AppDefined1 = 273,
+    Button_AppDefined2 = 274,
+    Button_AppDefined3 = 275,
+    Button_AppDefined4 = 276,
+    Button_AppDefined5 = 277,
+    Button_AppDefined6 = 278,
+    Button_AppDefined7 = 279,
+    Button_AppDefined8 = 280,
+} Button;
+
+typedef enum __nfpack ButtonState
+{
+    ButtonState_None = 0,
+    ButtonState_Down = 1,
+    ButtonState_Held = 2,
+} ButtonState;
+
+typedef enum __nfpack InputManager_InputDeviceType
+{
+    InputManager_InputDeviceType_Button = 0,
+    InputManager_InputDeviceType_Touch = 1,
+    InputManager_InputDeviceType_Generic = 2,
+    InputManager_InputDeviceType_Last = 3,
+} InputManager_InputDeviceType;
+
+typedef enum __nfpack RawButtonActions
+{
+    RawButtonActions_ButtonDown = 1,
+    RawButtonActions_ButtonUp = 2,
+    RawButtonActions_Activate = 4,
+    RawButtonActions_Deactivate = 8,
+} RawButtonActions;
+
+typedef enum __nfpack RawTouchActions
+{
+    RawTouchActions_TouchDown = 1,
+    RawTouchActions_TouchUp = 2,
+    RawTouchActions_Activate = 4,
+    RawTouchActions_Deactivate = 8,
+    RawTouchActions_TouchMove = 16,
+} RawTouchActions;
 
 typedef enum __nfpack TouchCaptureMode
 {
@@ -64,21 +424,67 @@ typedef enum __nfpack TouchCaptureMode
     TouchCaptureMode_SubTree = 2,
 } TouchCaptureMode;
 
-typedef enum __nfpack RoutedEventArgs_Flags
+typedef enum __nfpack ReasonSessionEnding
 {
-    RoutedEventArgs_Flags_Handled = 1,
-    RoutedEventArgs_Flags_InvokingHandler = 2,
-} RoutedEventArgs_Flags;
+    ReasonSessionEnding_Logoff = 0,
+    ReasonSessionEnding_Shutdown = 1,
+} ReasonSessionEnding;
 
-/* moved to Display.h for convenience
-typedef enum __nfpack SetWindowType
+//typedef enum __nfpack RoutedEventArgs_Flags
+//{
+//    RoutedEventArgs_Flags_Handled = 1,
+//    RoutedEventArgs_Flags_InvokingHandler = 2,
+//} RoutedEventArgs_Flags;
+
+typedef enum __nfpack RoutingStrategy
 {
-    SetWindowType_NoWindowing = 0,
-    SetWindowType_X8bitsY1Bit = 1,
-    SetWindowType_X8bitsY8Bits = 2,
-    SetWindowType_X16bitsY16Bit = 3,
-} SetWindowType;
-*/
+    RoutingStrategy_Tunnel = 0,
+    RoutingStrategy_Bubble = 1,
+    RoutingStrategy_Direct = 2,
+} RoutingStrategy;
+
+//typedef enum __nfpack SetWindowType
+//{
+//    SetWindowType_NoWindowing = 0,
+//    SetWindowType_X8bitsY1Bit = 1,
+//    SetWindowType_X8bitsY8Bits = 2,
+//    SetWindowType_X16bitsY16Bit = 3,
+//} SetWindowType;
+
+typedef enum __nfpack ShutdownMode
+{
+    ShutdownMode_OnLastWindowClose = 0,
+    ShutdownMode_OnMainWindowClose = 1,
+    ShutdownMode_OnExplicitShutdown = 2,
+} ShutdownMode;
+
+typedef enum __nfpack DispatcherOperationStatus
+{
+    DispatcherOperationStatus_Pending = 0,
+    DispatcherOperationStatus_Aborted = 1,
+    DispatcherOperationStatus_Completed = 2,
+    DispatcherOperationStatus_Executing = 3,
+} DispatcherOperationStatus;
+
+typedef enum __nfpack TouchGesture
+{
+    TouchGesture_NoGesture = 0,
+    TouchGesture_Right = 1,
+    TouchGesture_UpRight = 2,
+    TouchGesture_Up = 3,
+    TouchGesture_UpLeft = 4,
+    TouchGesture_Left = 5,
+    TouchGesture_DownLeft = 6,
+    TouchGesture_Down = 7,
+    TouchGesture_DownRight = 8,
+} TouchGesture;
+
+typedef enum __nfpack TouchMessages
+{
+    TouchMessages_Down = 1,
+    TouchMessages_Up = 2,
+    TouchMessages_Move = 3,
+} TouchMessages;
 
 struct Library_nanoFramework_Graphics_nanoFramework_UI_RoutedEvent
 {
@@ -88,6 +494,16 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_RoutedEvent
     static const int FIELD___routingStrategy = 2;
     static const int FIELD___handlerType = 3;
     static const int FIELD___globalIndex = 4;
+
+    //--//
+};
+
+struct Library_nanoFramework_Graphics_nanoFramework_UI_RoutedEventArgs
+{
+    static const int FIELD___routedEvent = 1;
+    static const int FIELD___source = 2;
+    static const int FIELD___originalSource = 3;
+    static const int FIELD___flags = 4;
 
     //--//
 };
@@ -193,11 +609,12 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_Font
     NANOCLR_NATIVE_DECLARE(ComputeExtent___VOID__STRING__BYREF_I4__BYREF_I4__I4);
     NANOCLR_NATIVE_DECLARE(ComputeTextInRect___VOID__STRING__BYREF_I4__BYREF_I4__I4__I4__I4__I4__U4);
 
-    //--//
+     //--//
     // The Following was not generated //
     // Update me every time you copy/paste this file //
     static HRESULT GetFont(CLR_RT_HeapBlock *pThis, CLR_GFX_Font *&font);
     static HRESULT GetFont(CLR_RT_StackFrame &stack, CLR_GFX_Font *&font);
+    //--//
 };
 
 struct Library_nanoFramework_Graphics_nanoFramework_UI_Bitmap
@@ -239,8 +656,7 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_Bitmap
     NANOCLR_NATIVE_DECLARE(DrawText___VOID__STRING__nanoFrameworkUIFont__U4__I4__I4);
     NANOCLR_NATIVE_DECLARE(SetPixel___VOID__I4__I4__U4);
     NANOCLR_NATIVE_DECLARE(GetPixelInt___U4__I4__I4);
-    NANOCLR_NATIVE_DECLARE(
-        DrawTextInRect___BOOLEAN__BYREF_STRING__BYREF_I4__BYREF_I4__I4__I4__I4__I4__U4__U4__nanoFrameworkUIFont);
+    NANOCLR_NATIVE_DECLARE(DrawTextInRect___BOOLEAN__BYREF_STRING__BYREF_I4__BYREF_I4__I4__I4__I4__I4__U4__U4__nanoFrameworkUIFont);
 
     //--//
 };
@@ -338,6 +754,49 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_EventRoute
     //--//
 };
 
+struct Library_nanoFramework_Graphics_nanoFramework_Presentation_UIElement
+{
+    static const int FIELD_STATIC___classEventHandlersStore = 7;
+
+    static const int FIELD___marginLeft = 2;
+    static const int FIELD___marginTop = 3;
+    static const int FIELD___marginRight = 4;
+    static const int FIELD___marginBottom = 5;
+    static const int FIELD___visibility = 6;
+    static const int FIELD___instanceEventHandlersStore = 7;
+    static const int FIELD___isEnabledChanged = 8;
+    static const int FIELD___isVisibleChanged = 9;
+    static const int FIELD___horizontalAlignment = 10;
+    static const int FIELD___verticalAlignment = 11;
+    static const int FIELD___requestedSize = 12;
+    static const int FIELD___anchorInfo = 13;
+    static const int FIELD___finalX = 14;
+    static const int FIELD___finalY = 15;
+    static const int FIELD___finalWidth = 16;
+    static const int FIELD___finalHeight = 17;
+    static const int FIELD___offsetX = 18;
+    static const int FIELD___offsetY = 19;
+    static const int FIELD___renderWidth = 20;
+    static const int FIELD___renderHeight = 21;
+    static const int FIELD___previousAvailableWidth = 22;
+    static const int FIELD___previousAvailableHeight = 23;
+    static const int FIELD___desiredWidth = 24;
+    static const int FIELD___desiredHeight = 25;
+    static const int FIELD___unclippedWidth = 26;
+    static const int FIELD___unclippedHeight = 27;
+    static const int FIELD___parent = 28;
+    static const int FIELD___logicalChildren = 29;
+    static const int FIELD___flags = 30;
+    static const int FIELD__TouchDown = 31;
+    static const int FIELD__TouchUp = 32;
+    static const int FIELD__TouchMove = 33;
+    static const int FIELD__TouchGestureStart = 34;
+    static const int FIELD__TouchGestureChanged = 35;
+    static const int FIELD__TouchGestureEnd = 36;
+
+    //--//
+};
+
 struct Library_nanoFramework_Graphics_nanoFramework_Presentation_Media_Brush
 {
     static const int FIELD___opacity = 1;
@@ -377,8 +836,8 @@ struct Library_nanoFramework_Graphics_nanoFramework_Presentation_Controls_Contro
 
 struct Library_nanoFramework_Graphics_nanoFramework_Presentation_Controls_DockPanel
 {
-    static const int FIELD_STATIC__DockPropertiesKeys = 7;
-    static const int FIELD_STATIC__DockPropertiesValues = 8;
+    static const int FIELD_STATIC__DockPropertiesKeys = 8;
+    static const int FIELD_STATIC__DockPropertiesValues = 9;
 
     static const int FIELD___lastChildFill = 37;
 
@@ -653,7 +1112,7 @@ struct Library_nanoFramework_Graphics_nanoFramework_Presentation_UIElementCollec
 
 struct Library_nanoFramework_Graphics_nanoFramework_Presentation_WindowManager
 {
-    static const int FIELD_STATIC__Instance = 9;
+    static const int FIELD_STATIC__Instance = 10;
 
     static const int FIELD___postRenderHandler = 37;
 
@@ -707,8 +1166,8 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_Input_InputReport
 
 struct Library_nanoFramework_Graphics_nanoFramework_UI_Input_InputManager
 {
-    static const int FIELD_STATIC__PreviewInputReportEvent = 10;
-    static const int FIELD_STATIC__InputReportEvent = 11;
+    static const int FIELD_STATIC__PreviewInputReportEvent = 11;
+    static const int FIELD_STATIC__InputReportEvent = 12;
 
     static const int FIELD___continueProcessingStagingAreaCallback = 2;
     static const int FIELD___frameStagingArea = 3;
@@ -760,13 +1219,13 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_Input_GenericDevice
 
 struct Library_nanoFramework_Graphics_nanoFramework_UI_Application
 {
-    static const int FIELD_STATIC___isShuttingDown = 12;
-    static const int FIELD_STATIC___appCreatedInThisAppDomain = 13;
-    static const int FIELD_STATIC___appInstance = 14;
-    static const int FIELD_STATIC___reportInputMethod = 15;
-    static const int FIELD_STATIC___inputManager = 16;
-    static const int FIELD_STATIC___stylusMaxX = 17;
-    static const int FIELD_STATIC___stylusMaxY = 18;
+    static const int FIELD_STATIC___isShuttingDown = 13;
+    static const int FIELD_STATIC___appCreatedInThisAppDomain = 14;
+    static const int FIELD_STATIC___appInstance = 15;
+    static const int FIELD_STATIC___reportInputMethod = 16;
+    static const int FIELD_STATIC___inputManager = 17;
+    static const int FIELD_STATIC___stylusMaxX = 18;
+    static const int FIELD_STATIC___stylusMaxY = 19;
 
     static const int FIELD___appWindowList = 2;
     static const int FIELD___nonAppWindowList = 3;
@@ -829,9 +1288,9 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_I2cConfiguration
 
 struct Library_nanoFramework_Graphics_nanoFramework_UI_DisplayControl
 {
-    static const int FIELD_STATIC___maximumBufferSize = 19;
-    static const int FIELD_STATIC___fullScreen = 20;
-    static const int FIELD_STATIC___point = 21;
+    static const int FIELD_STATIC___maximumBufferSize = 20;
+    static const int FIELD_STATIC___fullScreen = 21;
+    static const int FIELD_STATIC___point = 22;
 
     NANOCLR_NATIVE_DECLARE(get_LongerSide___STATIC__I4);
     NANOCLR_NATIVE_DECLARE(get_ShorterSide___STATIC__I4);
@@ -843,8 +1302,7 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_DisplayControl
     NANOCLR_NATIVE_DECLARE(Write___STATIC__VOID__U2__U2__U2__U2__SZARRAY_U2);
     NANOCLR_NATIVE_DECLARE(Write___STATIC__VOID__STRING__U2__U2__U2__U2__nanoFrameworkUIFont__U4__U4);
     NANOCLR_NATIVE_DECLARE(NativeChangeOrientation___STATIC__BOOLEAN__nanoFrameworkUIDisplayOrientation);
-    NANOCLR_NATIVE_DECLARE(
-        NativeInitSpi___STATIC__U4__nanoFrameworkUISpiConfiguration__nanoFrameworkUIScreenConfiguration__U4);
+    NANOCLR_NATIVE_DECLARE(NativeInitSpi___STATIC__U4__nanoFrameworkUISpiConfiguration__nanoFrameworkUIScreenConfiguration__U4);
     NANOCLR_NATIVE_DECLARE(
         NativeInitI2c___STATIC__U4__nanoFrameworkUII2cConfiguration__nanoFrameworkUIScreenConfiguration__U4);
 
@@ -899,19 +1357,19 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_Input_ButtonDevice
 
 struct Library_nanoFramework_Graphics_nanoFramework_UI_Input_Buttons
 {
-    static const int FIELD_STATIC__PreviewButtonDownEvent = 22;
-    static const int FIELD_STATIC__PreviewButtonUpEvent = 23;
-    static const int FIELD_STATIC__ButtonDownEvent = 24;
-    static const int FIELD_STATIC__ButtonUpEvent = 25;
-    static const int FIELD_STATIC__GotFocusEvent = 26;
-    static const int FIELD_STATIC__LostFocusEvent = 27;
+    static const int FIELD_STATIC__PreviewButtonDownEvent = 23;
+    static const int FIELD_STATIC__PreviewButtonUpEvent = 24;
+    static const int FIELD_STATIC__ButtonDownEvent = 25;
+    static const int FIELD_STATIC__ButtonUpEvent = 26;
+    static const int FIELD_STATIC__GotFocusEvent = 27;
+    static const int FIELD_STATIC__LostFocusEvent = 28;
 
     //--//
 };
 
 struct Library_nanoFramework_Graphics_nanoFramework_UI_Input_GenericEvents
 {
-    static const int FIELD_STATIC__GenericStandardEvent = 28;
+    static const int FIELD_STATIC__GenericStandardEvent = 29;
 
     //--//
 };
@@ -960,16 +1418,16 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_Input_RawTouchInputReport
 
 struct Library_nanoFramework_Graphics_nanoFramework_UI_Input_TouchCapture
 {
-    static const int FIELD_STATIC___captureElement = 29;
+    static const int FIELD_STATIC___captureElement = 30;
 
     //--//
 };
 
 struct Library_nanoFramework_Graphics_nanoFramework_UI_Input_TouchEvents
 {
-    static const int FIELD_STATIC__TouchDownEvent = 30;
-    static const int FIELD_STATIC__TouchMoveEvent = 31;
-    static const int FIELD_STATIC__TouchUpEvent = 32;
+    static const int FIELD_STATIC__TouchDownEvent = 31;
+    static const int FIELD_STATIC__TouchMoveEvent = 32;
+    static const int FIELD_STATIC__TouchUpEvent = 33;
 
     //--//
 };
@@ -1014,7 +1472,7 @@ struct Library_nanoFramework_Graphics_nanoFramework_UI_Threading_DispatcherTimer
 
 struct Library_nanoFramework_Graphics_nanoFramework_UI_Touch
 {
-    static const int FIELD_STATIC___initialized = 33;
+    static const int FIELD_STATIC___initialized = 34;
 
     NANOCLR_NATIVE_DECLARE(Enable___STATIC__VOID);
     NANOCLR_NATIVE_DECLARE(Disable___STATIC__VOID);

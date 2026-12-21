@@ -100,7 +100,7 @@ const CLR_RT_NativeAssemblyData g_CLR_AssemblyNative_NativeCalls =
     "NativeCalls",
     0x825B8BFC,
     method_lookup,
-    { 1, 0, 0, 0 }
+    ARRAYSIZE(method_lookup)
 };
 
 // clang-format on

@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright (c) .NET Foundation and Contributors
 // Portions Copyright (c) Microsoft Corporation.  All rights reserved.
 // See LICENSE file in the project root for full license information.
@@ -15,7 +15,7 @@ HRESULT CLR_RT_HeapBlock_Delegate::CreateInstance(
     NATIVE_PROFILE_CLR_CORE();
     NANOCLR_HEADER();
 
-    reference.SetObjectReference(NULL);
+    reference.SetObjectReference(nullptr);
 
     CLR_UINT32 length = 0;
 
@@ -55,7 +55,10 @@ HRESULT CLR_RT_HeapBlock_Delegate::CreateInstance(
     dlg->m_numOfStackFrames = length;
 #endif
 
-    dlg->m_object.SetObjectReference(NULL);
+    dlg->m_object.SetObjectReference(nullptr);
+    dlg->m_genericTypeSpec.Clear();
+    dlg->m_genericMethodSpec.Clear();
+    dlg->m_delegateTypeSpec.Clear();
 
 #if defined(NANOCLR_APPDOMAINS)
     dlg->m_appDomain = g_CLR_RT_ExecutionEngine.GetCurrentAppDomain();
@@ -78,6 +81,62 @@ HRESULT CLR_RT_HeapBlock_Delegate::CreateInstance(
 #endif
 
     NANOCLR_NOCLEANUP();
+}
+
+const CLR_RT_HeapBlock_Delegate *CLR_RT_HeapBlock_Delegate::TypeCarrier(const CLR_RT_HeapBlock *obj)
+{
+    if (obj->DataType() == DATATYPE_DELEGATELIST_HEAD)
+    {
+        CLR_RT_HeapBlock_Delegate_List *list = (CLR_RT_HeapBlock_Delegate_List *)obj;
+        CLR_RT_HeapBlock *items = list->GetDelegates();
+
+        for (CLR_UINT32 i = 0; i < list->m_length; i++)
+        {
+            if (items[i].DereferenceDelegate() != nullptr)
+            {
+                return items[i].DereferenceDelegate();
+            }
+        }
+
+        return nullptr;
+    }
+
+    return (const CLR_RT_HeapBlock_Delegate *)obj;
+}
+
+bool CLR_RT_HeapBlock_Delegate::SameType(const CLR_RT_HeapBlock_Delegate &other) const
+{
+    if (m_cls.data == 0 || other.m_cls.data == 0)
+    {
+        return true;
+    }
+
+    return m_cls.data == other.m_cls.data &&
+           (m_delegateTypeSpec.data == 0 || other.m_delegateTypeSpec.data == 0 ||
+            CLR_RT_TypeSystem::IsSameGenericInstance(m_delegateTypeSpec, other.m_delegateTypeSpec));
+}
+
+int CLR_RT_HeapBlock_Delegate::CompareGenericContext(const CLR_RT_HeapBlock_Delegate &other) const
+{
+    if (!SameType(other))
+    {
+        return m_cls.data != other.m_cls.data ? (m_cls.data > other.m_cls.data ? 1 : -1)
+                                              : (m_delegateTypeSpec.data > other.m_delegateTypeSpec.data ? 1 : -1);
+    }
+
+    if (m_genericMethodSpec.data != other.m_genericMethodSpec.data)
+    {
+        return m_genericMethodSpec.data > other.m_genericMethodSpec.data ? 1 : -1;
+    }
+
+    if (m_genericTypeSpec.data != other.m_genericTypeSpec.data &&
+        !(m_genericTypeSpec.data != 0 && other.m_genericTypeSpec.data != 0 &&
+          CLR_RT_TypeSystem::IsSameGenericInstance(m_genericTypeSpec, other.m_genericTypeSpec)))
+    {
+        return m_genericTypeSpec.data > other.m_genericTypeSpec.data ? 1 : -1;
+    }
+
+    return 0;
 }
 
 void CLR_RT_HeapBlock_Delegate::Relocate()

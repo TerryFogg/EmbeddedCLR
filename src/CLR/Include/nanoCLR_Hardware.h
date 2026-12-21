@@ -17,6 +17,12 @@
 
 //--//
 
+#if defined(_MSC_VER)
+// C26495: g_CLR_HW_Hardware lives in zero-initialized static storage and is reset with memset
+#pragma warning(push)
+#pragma warning(disable : 26495)
+#endif
+
 struct CLR_HW_Hardware
 {
     static const CLR_UINT32 c_Default_PowerLevel = PowerLevel__Sleep;
@@ -26,8 +32,8 @@ struct CLR_HW_Hardware
         SYSTEM_EVENT_FLAG_SPI_MASTER | SYSTEM_EVENT_FLAG_I2C_MASTER | SYSTEM_EVENT_FLAG_I2C_SLAVE |
         SYSTEM_EVENT_HW_INTERRUPT | SYSTEM_EVENT_FLAG_SOCKET | SYSTEM_EVENT_FLAG_DEBUGGER_ACTIVITY |
         SYSTEM_EVENT_FLAG_MESSAGING_ACTIVITY | SYSTEM_EVENT_FLAG_ONEWIRE_MASTER | SYSTEM_EVENT_FLAG_RADIO |
-        SYSTEM_EVENT_FLAG_WIFI_STATION | SYSTEM_EVENT_FLAG_BLUETOOTH;
-
+        SYSTEM_EVENT_FLAG_WIFI_STATION | SYSTEM_EVENT_FLAG_BLUETOOTH | SYSTEM_EVENT_FLAG_RMT_RX |
+        SYSTEM_EVENT_FLAG_ESPNOW | SYSTEM_EVENT_FLAG_CAMERA;
     //--//
 
     struct HalInterruptRecord
@@ -85,6 +91,10 @@ struct CLR_HW_Hardware
     HRESULT TransferAllInterruptsToApplicationQueue();
 };
 
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
 extern CLR_HW_Hardware g_CLR_HW_Hardware;
 
 //--//
@@ -93,11 +103,11 @@ extern CLR_HW_Hardware g_CLR_HW_Hardware;
 // keep under control the size of the HalInterruptRecord, since we will use externally
 // defined arrays to handle those data structures in the interrupt dispatching
 
-#ifdef _WIN64
+#if defined(NANOCLR_64BIT_POINTERS)
 CT_ASSERT(sizeof(CLR_HW_Hardware::HalInterruptRecord) == 32)
 #else
 CT_ASSERT(sizeof(CLR_HW_Hardware::HalInterruptRecord) == 24)
-#endif // _WIN64
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////////////
 

@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright (c) .NET Foundation and Contributors
 // Portions Copyright (c) Microsoft Corporation.  All rights reserved.
 // See LICENSE file in the project root for full license information.
@@ -10,6 +10,17 @@
 #include <nanoCLR_Interop.h>
 #include <nanoCLR_Runtime.h>
 #include <nanoCLR_Checks.h>
+#include <nanoPackStruct.h>
+
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+typedef enum __nfpack MethodBase_GenericMethodFlags
+{
+    MethodBase_GenericMethodFlags_None = 0,
+    MethodBase_GenericMethodFlags_GenericMethod = 1,
+    MethodBase_GenericMethodFlags_GenericMethodDefinition = 2,
+    MethodBase_GenericMethodFlags_ContainsGenericParameters = 4,
+} MethodBase_GenericMethodFlags;
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 
 #if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 struct Library_corlib_native_System_AppDomain
@@ -82,7 +93,8 @@ struct Library_corlib_native_System_Reflection_FieldInfo
         CLR_RT_StackFrame &stack,
         CLR_RT_FieldDef_Instance &instFD,
         CLR_RT_TypeDef_Instance &instTD,
-        CLR_RT_HeapBlock *&obj);
+        CLR_RT_HeapBlock *&obj,
+        CLR_RT_TypeSpec_Index *effectiveOwner = nullptr);
 #endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 };
 
@@ -91,8 +103,19 @@ struct Library_corlib_native_System_Reflection_FieldInfo
 struct Library_corlib_native_System_Type
 {
     NANOCLR_NATIVE_DECLARE(get_DeclaringType___SystemType);
+    NANOCLR_NATIVE_DECLARE(GetGenericTypeDefinition___SystemType);
     NANOCLR_NATIVE_DECLARE(GetMethod___SystemReflectionMethodInfo__STRING__SystemReflectionBindingFlags);
     NANOCLR_NATIVE_DECLARE(IsInstanceOfType___BOOLEAN__OBJECT);
+    NANOCLR_NATIVE_DECLARE(IsAssignableFrom___BOOLEAN__SystemType);
+    NANOCLR_NATIVE_DECLARE(get_IsGenericParameter___BOOLEAN);
+    NANOCLR_NATIVE_DECLARE(get_GenericParameterAttributes___SystemReflectionGenericParameterAttributes);
+    NANOCLR_NATIVE_DECLARE(GetGenericParameterConstraints___SZARRAY_SystemType);
+    NANOCLR_NATIVE_DECLARE(get_GenericParameterPosition___I4);
+    NANOCLR_NATIVE_DECLARE(get_DeclaringMethod___SystemReflectionMethodBase);
+    NANOCLR_NATIVE_DECLARE(get_ContainsGenericParameters___BOOLEAN);
+    NANOCLR_NATIVE_DECLARE(GetGenericArguments___SZARRAY_SystemType);
+    NANOCLR_NATIVE_DECLARE(MakeGenericType___SystemType__SZARRAY_SystemType);
+    NANOCLR_NATIVE_DECLARE(MakeArrayType___SystemType);
     NANOCLR_NATIVE_DECLARE(
         InvokeMember___OBJECT__STRING__SystemReflectionBindingFlags__SystemReflectionBinder__OBJECT__SZARRAY_OBJECT);
     NANOCLR_NATIVE_DECLARE(GetConstructor___SystemReflectionConstructorInfo__SZARRAY_SystemType);
@@ -108,6 +131,8 @@ struct Library_corlib_native_System_Type
     NANOCLR_NATIVE_DECLARE(get_IsEnum___BOOLEAN);
     NANOCLR_NATIVE_DECLARE(get_IsSerializable___BOOLEAN);
     NANOCLR_NATIVE_DECLARE(get_IsArray___BOOLEAN);
+    NANOCLR_NATIVE_DECLARE(get_IsGenericType___BOOLEAN);
+    NANOCLR_NATIVE_DECLARE(get_IsGenericTypeDefinition___BOOLEAN);
     NANOCLR_NATIVE_DECLARE(GetTypeInternal___STATIC__SystemType__STRING__STRING__BOOLEAN__SZARRAY_I4);
     NANOCLR_NATIVE_DECLARE(GetTypeFromHandle___STATIC__SystemType__SystemRuntimeTypeHandle);
 
@@ -205,8 +230,11 @@ struct Library_corlib_native_System_String
     NANOCLR_NATIVE_DECLARE(Split___SZARRAY_STRING__SZARRAY_CHAR__I4);
     NANOCLR_NATIVE_DECLARE(Substring___STRING__I4);
     NANOCLR_NATIVE_DECLARE(Substring___STRING__I4__I4);
+    NANOCLR_NATIVE_DECLARE(Trim___STRING);
     NANOCLR_NATIVE_DECLARE(Trim___STRING__SZARRAY_CHAR);
+    NANOCLR_NATIVE_DECLARE(TrimStart___STRING);
     NANOCLR_NATIVE_DECLARE(TrimStart___STRING__SZARRAY_CHAR);
+    NANOCLR_NATIVE_DECLARE(TrimEnd___STRING);
     NANOCLR_NATIVE_DECLARE(TrimEnd___STRING__SZARRAY_CHAR);
     NANOCLR_NATIVE_DECLARE(_ctor___VOID__SZARRAY_CHAR__I4__I4);
     NANOCLR_NATIVE_DECLARE(_ctor___VOID__SZARRAY_CHAR);
@@ -215,12 +243,12 @@ struct Library_corlib_native_System_String
     NANOCLR_NATIVE_DECLARE(IndexOf___I4__CHAR);
     NANOCLR_NATIVE_DECLARE(IndexOf___I4__CHAR__I4);
     NANOCLR_NATIVE_DECLARE(IndexOf___I4__CHAR__I4__I4);
-    NANOCLR_NATIVE_DECLARE(IndexOfAny___I4__SZARRAY_CHAR);
-    NANOCLR_NATIVE_DECLARE(IndexOfAny___I4__SZARRAY_CHAR__I4);
-    NANOCLR_NATIVE_DECLARE(IndexOfAny___I4__SZARRAY_CHAR__I4__I4);
     NANOCLR_NATIVE_DECLARE(IndexOf___I4__STRING);
     NANOCLR_NATIVE_DECLARE(IndexOf___I4__STRING__I4);
     NANOCLR_NATIVE_DECLARE(IndexOf___I4__STRING__I4__I4);
+    NANOCLR_NATIVE_DECLARE(IndexOfAny___I4__SZARRAY_CHAR);
+    NANOCLR_NATIVE_DECLARE(IndexOfAny___I4__SZARRAY_CHAR__I4);
+    NANOCLR_NATIVE_DECLARE(IndexOfAny___I4__SZARRAY_CHAR__I4__I4);
     NANOCLR_NATIVE_DECLARE(LastIndexOf___I4__CHAR);
     NANOCLR_NATIVE_DECLARE(LastIndexOf___I4__CHAR__I4);
     NANOCLR_NATIVE_DECLARE(LastIndexOf___I4__CHAR__I4__I4);
@@ -232,7 +260,6 @@ struct Library_corlib_native_System_String
     NANOCLR_NATIVE_DECLARE(LastIndexOf___I4__STRING__I4__I4);
     NANOCLR_NATIVE_DECLARE(ToLower___STRING);
     NANOCLR_NATIVE_DECLARE(ToUpper___STRING);
-    NANOCLR_NATIVE_DECLARE(Trim___STRING);
     NANOCLR_NATIVE_DECLARE(Equals___STATIC__BOOLEAN__STRING__STRING);
     NANOCLR_NATIVE_DECLARE(op_Equality___STATIC__BOOLEAN__STRING__STRING);
     NANOCLR_NATIVE_DECLARE(op_Inequality___STATIC__BOOLEAN__STRING__STRING);
@@ -241,6 +268,7 @@ struct Library_corlib_native_System_String
     NANOCLR_NATIVE_DECLARE(Concat___STATIC__STRING__STRING__STRING__STRING);
     NANOCLR_NATIVE_DECLARE(Concat___STATIC__STRING__STRING__STRING__STRING__STRING);
     NANOCLR_NATIVE_DECLARE(Concat___STATIC__STRING__SZARRAY_STRING);
+    NANOCLR_NATIVE_DECLARE(Format___STATIC__STRING__STRING__SZARRAY_OBJECT);
 
     //--//
 
@@ -303,7 +331,7 @@ struct Library_corlib_native_System_Exception
         const CLR_RT_TypeDef_Index &cls,
         HRESULT hr,
         CLR_RT_StackFrame *stack);
-    static HRESULT SetStackTrace(CLR_RT_HeapBlock &ref, CLR_RT_StackFrame *stack);
+    static HRESULT SetStackTrace(CLR_RT_HeapBlock &ref, CLR_RT_StackFrame *stack, CLR_RT_HeapBlock *captured = nullptr);
 
     static CLR_RT_HeapBlock *GetTarget(CLR_RT_HeapBlock &ref);
     static StackTrace *GetStackTrace(CLR_RT_HeapBlock *obj, CLR_UINT32 &depth);
@@ -343,9 +371,7 @@ struct Library_corlib_native_System_Array
     NANOCLR_NATIVE_DECLARE(System_Collections_IList_get_Item___OBJECT__I4);
     NANOCLR_NATIVE_DECLARE(System_Collections_IList_set_Item___VOID__I4__OBJECT);
     NANOCLR_NATIVE_DECLARE(get_Length___I4);
-#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
     NANOCLR_NATIVE_DECLARE(CreateInstance___STATIC__SystemArray__SystemType__I4);
-#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
     NANOCLR_NATIVE_DECLARE(Copy___STATIC__VOID__SystemArray__I4__SystemArray__I4__I4);
     NANOCLR_NATIVE_DECLARE(Clear___STATIC__VOID__SystemArray__I4__I4);
     NANOCLR_NATIVE_DECLARE(TrySzIndexOf___STATIC__BOOLEAN__SystemArray__I4__I4__OBJECT__BYREF_I4);
@@ -452,14 +478,22 @@ struct Library_corlib_native_System_Double
 
 struct Library_corlib_native_System_TimeSpan
 {
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+    static const int FIELD_STATIC__Zero = 8;
+    static const int FIELD_STATIC__MaxValue = 9;
+    static const int FIELD_STATIC__MinValue = 10;
+#else
     static const int FIELD_STATIC__Zero = 7;
     static const int FIELD_STATIC__MaxValue = 8;
     static const int FIELD_STATIC__MinValue = 9;
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 
     static const int FIELD___ticks = 1;
 
     NANOCLR_NATIVE_DECLARE(Equals___BOOLEAN__OBJECT);
     NANOCLR_NATIVE_DECLARE(ToString___STRING);
+    NANOCLR_NATIVE_DECLARE(ToString___STRING__STRING);
+    NANOCLR_NATIVE_DECLARE(NativeParse___STATIC__VOID__STRING__BOOLEAN__BYREF_BOOLEAN__BYREF_SystemTimeSpan);
     NANOCLR_NATIVE_DECLARE(_ctor___VOID__I4__I4__I4);
     NANOCLR_NATIVE_DECLARE(_ctor___VOID__I4__I4__I4__I4);
     NANOCLR_NATIVE_DECLARE(_ctor___VOID__I4__I4__I4__I4__I4);
@@ -473,28 +507,31 @@ struct Library_corlib_native_System_TimeSpan
     static CLR_INT64 *GetValuePtr(CLR_RT_StackFrame &stack);
     static CLR_INT64 *GetValuePtr(CLR_RT_HeapBlock &ref);
 
-    static void ConstructTimeSpan(
-        CLR_INT64 *val,
-        CLR_INT32 days,
-        CLR_INT32 hours,
-        CLR_INT32 minutes,
-        CLR_INT32 seconds,
-        CLR_INT32 ms);
+    static HRESULT ConstructTimeSpan(CLR_RT_StackFrame &stack, int argCount);
 };
 
 struct Library_corlib_native_System_DateTime
 {
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+    static const int FIELD_STATIC__MinValue = 11;
+    static const int FIELD_STATIC__MaxValue = 12;
+    static const int FIELD_STATIC__UnixEpoch = 13;
+#else
     static const int FIELD_STATIC__MinValue = 10;
     static const int FIELD_STATIC__MaxValue = 11;
     static const int FIELD_STATIC__UnixEpoch = 12;
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 
     static const int FIELD___ticks = 1;
 
     NANOCLR_NATIVE_DECLARE(_ctor___VOID__I4__I4__I4__I4__I4__I4__I4);
     NANOCLR_NATIVE_DECLARE(GetDateTimePart___I4__SystemDateTimeDateTimePart);
     NANOCLR_NATIVE_DECLARE(DaysInMonth___STATIC__I4__I4__I4);
-    NANOCLR_NATIVE_DECLARE(GetUtcNowAsTicks___STATIC__I8);
-    NANOCLR_NATIVE_DECLARE(GetTodayAsTicks___STATIC__I8);
+    NANOCLR_NATIVE_DECLARE(Equals___BOOLEAN__OBJECT);
+    NANOCLR_NATIVE_DECLARE(ToString___STRING);
+    NANOCLR_NATIVE_DECLARE(ToString___STRING__STRING);
+    NANOCLR_NATIVE_DECLARE(get_UtcNow___STATIC__SystemDateTime);
+    NANOCLR_NATIVE_DECLARE(get_Today___STATIC__SystemDateTime);
 
     //--//
 
@@ -518,17 +555,14 @@ struct Library_corlib_native_System_Convert
     static double GetDoubleFractionalPart(char *str, int length);
     static int64_t GetIntegerPart(char *str, int length);
     static int64_t GetIntegerFromHexString(char *str);
-    static char *Nano_strptime(const char *buf, const char *fmt, uint64_t *ticks);
 };
 
 struct Library_corlib_native_System_Delegate
 {
     NANOCLR_NATIVE_DECLARE(Equals___BOOLEAN__OBJECT);
-#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
     NANOCLR_NATIVE_DECLARE(GetInvocationList___SZARRAY_SystemDelegate);
     NANOCLR_NATIVE_DECLARE(get_Method___SystemReflectionMethodInfo);
     NANOCLR_NATIVE_DECLARE(get_Target___OBJECT);
-#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
     NANOCLR_NATIVE_DECLARE(Combine___STATIC__SystemDelegate__SystemDelegate__SystemDelegate);
     NANOCLR_NATIVE_DECLARE(Remove___STATIC__SystemDelegate__SystemDelegate__SystemDelegate);
     NANOCLR_NATIVE_DECLARE(op_Equality___STATIC__BOOLEAN__SystemDelegate__SystemDelegate);
@@ -588,30 +622,22 @@ struct Library_corlib_native_System_Enum
 
 struct Library_corlib_native_System_EventArgs
 {
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+    static const int FIELD_STATIC__Empty = 14;
+#else
     static const int FIELD_STATIC__Empty = 13;
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 
     //--//
 };
 
 struct Library_corlib_native_System_GC
 {
-    NANOCLR_NATIVE_DECLARE(AnyPendingFinalizers___STATIC__BOOLEAN);
-    NANOCLR_NATIVE_DECLARE(SuppressFinalize___STATIC__VOID__OBJECT);
+    NANOCLR_NATIVE_DECLARE(EnableGCMessages___STATIC__VOID__BOOLEAN);
     NANOCLR_NATIVE_DECLARE(ReRegisterForFinalize___STATIC__VOID__OBJECT);
-
-    //--//
-};
-
-struct Library_corlib_native_System_Globalization_DateTimeFormat
-{
-    NANOCLR_NATIVE_DECLARE(FormatDigits___STATIC__STRING__I4__I4);
-
-    //--//
-};
-
-struct Library_corlib_native_System_UInt32
-{
-    static const int FIELD__m_value = 1;
+    NANOCLR_NATIVE_DECLARE(SuppressFinalize___STATIC__VOID__OBJECT);
+    NANOCLR_NATIVE_DECLARE(AnyPendingFinalizers___STATIC__BOOLEAN);
+    NANOCLR_NATIVE_DECLARE(Run___STATIC__U4__BOOLEAN);
 
     //--//
 };
@@ -625,7 +651,11 @@ struct Library_corlib_native_System_Int16
 
 struct Library_corlib_native_System_Guid
 {
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+    static const int FIELD_STATIC__Empty = 15;
+#else
     static const int FIELD_STATIC__Empty = 14;
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 
     static const int FIELD___data = 1;
 
@@ -649,6 +679,14 @@ struct Library_corlib_native_System_MulticastDelegate
     //--//
 };
 
+struct Library_corlib_native_System_Nullable_1
+{
+    static const int FIELD__hasValue = 1;
+    static const int FIELD__value = 2;
+
+    //--//
+};
+
 struct Library_corlib_native_System_Number
 {
     NANOCLR_NATIVE_DECLARE(FormatNative___STATIC__STRING__OBJECT__BOOLEAN__STRING__STRING__STRING__STRING__SZARRAY_I4);
@@ -659,16 +697,16 @@ struct Library_corlib_native_System_Number
     static bool ValidateFormatChar(char *formatChar, bool isInteger);
     static bool GetFormatSpec(char *format, bool isInteger, char *formatChar, int *precision);
     static int DoPrintfOnDataType(char *buffer, char *formatStr, CLR_RT_HeapBlock *value);
-    static bool IsSignedIntegerDataType(CLR_DataType dataType);
-    static bool IsUnsignedIntegerDataType(CLR_DataType dataType);
-    static bool IsIntegerDataType(CLR_DataType dataType);
+    static bool IsSignedIntegerDataType(NanoCLRDataType dataType);
+    static bool IsUnsignedIntegerDataType(NanoCLRDataType dataType);
+    static bool IsIntegerDataType(NanoCLRDataType dataType);
     static int GetStrLen(char *buffer);
     static int GetDotIndex(char *buffer, int bufferContentLength);
     static void RoundUpNumStr(char *buffer, int *bufferContentLength);
     static int ReplaceNegativeSign(char *buffer, int bufferContentLength, char *negativeSign);
     static int ReplaceDecimalSeparator(char *buffer, int bufferContentLength, char *decimalSeparator);
     static int InsertGroupSeparators(char *buffer, int bufferContentLength, int groupSize, char *groupSep);
-    static const char *GetPrintfLengthModifier(CLR_DataType dataType);
+    static const char *GetPrintfLengthModifier(NanoCLRDataType dataType);
     static int Format_G(
         char *buffer,
         CLR_RT_HeapBlock *value,
@@ -716,10 +754,28 @@ struct Library_corlib_native_System_Random
     static HRESULT GetRandom(CLR_RT_StackFrame &stack, CLR_RT_Random *&rand, bool create = false);
 };
 
+#if (CONFIG_NF_FEATURE_SUPPORT_REFLECTION == TRUE)
+
+struct Library_corlib_native_System_ReadOnlySpan_1
+{
+    static const int FIELD___array = 1;
+    static const int FIELD___length = 2;
+
+    NANOCLR_NATIVE_DECLARE(_ctor___VOID__VOIDptr__I4);
+    NANOCLR_NATIVE_DECLARE(CopyTo___VOID__SystemSpan_1);
+    NANOCLR_NATIVE_DECLARE(NativeReadOnlySpanConstructor___VOID__SZARRAY_GENERICTYPE__I4__I4);
+
+    //--//
+};
+
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+
 struct Library_corlib_native_System_Reflection_AssemblyName
 {
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
     static const int FIELD___assembly = 1;
 
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
     //--//
 };
 
@@ -733,8 +789,7 @@ struct Library_corlib_native_System_Reflection_ConstructorInfo
 
 struct Library_corlib_native_System_Reflection_MethodBase
 {
-    static const int FIELD___token = 1;
-
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
     NANOCLR_NATIVE_DECLARE(get_Name___STRING);
     NANOCLR_NATIVE_DECLARE(get_DeclaringType___SystemType);
     NANOCLR_NATIVE_DECLARE(get_IsPublic___BOOLEAN);
@@ -744,7 +799,9 @@ struct Library_corlib_native_System_Reflection_MethodBase
     NANOCLR_NATIVE_DECLARE(get_IsAbstract___BOOLEAN);
     NANOCLR_NATIVE_DECLARE(Invoke___OBJECT__OBJECT__SZARRAY_OBJECT);
     NANOCLR_NATIVE_DECLARE(GetParametersNative___SZARRAY_SystemReflectionParameterInfo);
+    NANOCLR_NATIVE_DECLARE(GetGenericFlags___SystemReflectionMethodBaseGenericMethodFlags);
 
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
     //--//
 
 #if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
@@ -753,6 +810,9 @@ struct Library_corlib_native_System_Reflection_MethodBase
         CLR_RT_HeapBlock &arg,
         CLR_RT_MethodDef_Instance &inst);
     static HRESULT CheckFlags(CLR_RT_StackFrame &stack, CLR_UINT32 mask, CLR_UINT32 flag);
+    static HRESULT CheckInvokeArguments(const CLR_RT_MethodDef_Instance &md, CLR_RT_HeapBlock *args, int numArgs);
+    static CLR_UINT32 GetGenericFlags(const CLR_RT_MethodDef_Instance &md);
+    static HRESULT NewMethodInfo(CLR_RT_HeapBlock &ref, const CLR_RT_MethodDef_Index &md, CLR_UINT16 slot);
 #endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 };
 
@@ -790,21 +850,10 @@ struct Library_corlib_native_System_Reflection_RuntimeFieldInfo
 struct Library_corlib_native_System_Reflection_RuntimeMethodInfo
 {
     NANOCLR_NATIVE_DECLARE(get_ReturnType___SystemType);
+    NANOCLR_NATIVE_DECLARE(GetGenericArguments___SZARRAY_SystemType);
+    NANOCLR_NATIVE_DECLARE(MakeGenericMethod___SystemReflectionMethodInfo__SZARRAY_SystemType);
+    NANOCLR_NATIVE_DECLARE(GetGenericMethodDefinition___SystemReflectionMethodInfo);
     NANOCLR_NATIVE_DECLARE(GetCustomAttributesNative___SZARRAY_OBJECT__BOOLEAN);
-
-    //--//
-};
-
-struct Library_corlib_native_System_Runtime_CompilerServices_NullableAttribute
-{
-    static const int FIELD__NullableFlags = 1;
-
-    //--//
-};
-
-struct Library_corlib_native_System_Runtime_CompilerServices_NullableContextAttribute
-{
-    static const int FIELD__Flag = 1;
 
     //--//
 };
@@ -815,6 +864,32 @@ struct Library_corlib_native_System_Runtime_CompilerServices_RuntimeHelpers
     NANOCLR_NATIVE_DECLARE(GetObjectValue___STATIC__OBJECT__OBJECT);
     NANOCLR_NATIVE_DECLARE(RunClassConstructor___STATIC__VOID__SystemRuntimeTypeHandle);
     NANOCLR_NATIVE_DECLARE(get_OffsetToStringData___STATIC__I4);
+    NANOCLR_NATIVE_DECLARE(IsReferenceOrContainsReferences___STATIC__BOOLEAN);
+
+    //--//
+
+    static HRESULT CheckReferenceOrContainsReferences(
+        const CLR_RT_TypeDef_Index &cls,
+        NanoCLRDataType dt,
+        CLR_RT_SignatureParser *parserCaller,
+        bool &isRefContainsRefs);
+};
+
+#if (CONFIG_NF_FEATURE_SUPPORT_REFLECTION == TRUE)
+struct Library_corlib_native_System_Runtime_CompilerServices_Unsafe
+{
+    NANOCLR_NATIVE_DECLARE(As___STATIC__GENERICTYPE__OBJECT);
+
+    //--//
+};
+#endif
+
+struct Library_corlib_native_System_Runtime_ExceptionServices_ExceptionDispatchInfo
+{
+    static const int FIELD___exception = 1;
+    static const int FIELD___stackTrace = 2;
+
+    NANOCLR_NATIVE_DECLARE(Throw___VOID);
 
     //--//
 };
@@ -840,6 +915,7 @@ struct Library_corlib_native_System_RuntimeType
 {
     NANOCLR_NATIVE_DECLARE(get_Assembly___SystemReflectionAssembly);
     NANOCLR_NATIVE_DECLARE(get_Name___STRING);
+    NANOCLR_NATIVE_DECLARE(ToString___STRING);
     NANOCLR_NATIVE_DECLARE(get_FullName___STRING);
     NANOCLR_NATIVE_DECLARE(get_BaseType___SystemType);
     NANOCLR_NATIVE_DECLARE(GetMethods___SZARRAY_SystemReflectionMethodInfo__SystemReflectionBindingFlags);
@@ -851,9 +927,10 @@ struct Library_corlib_native_System_RuntimeType
 
     //--//
 
+    static HRESULT AppendGenericArguments(const CLR_RT_GenericInstance &record, char *&sz, size_t &size);
     static HRESULT GetTypeDescriptor(CLR_RT_HeapBlock &arg, CLR_RT_TypeDef_Instance &inst, CLR_UINT32 *levels);
     static HRESULT GetTypeDescriptor(CLR_RT_HeapBlock &arg, CLR_RT_TypeDef_Instance &inst);
-    static HRESULT GetName(CLR_RT_HeapBlock &arg, bool fFullName, CLR_RT_HeapBlock &res);
+    static HRESULT GetName(CLR_RT_HeapBlock &arg, bool fFullName, CLR_RT_HeapBlock &res, bool fOpenAsString);
     static HRESULT GetCustomAttributes(
         CLR_RT_AttributeEnumerator attributeEnumerator,
         CLR_RT_HeapBlock *&returnArray,
@@ -876,6 +953,24 @@ struct Library_corlib_native_System_Single
     //--//
 };
 
+#if (CONFIG_NF_FEATURE_SUPPORT_REFLECTION == TRUE)
+
+struct Library_corlib_native_System_Span_1
+{
+    static const int FIELD___array = 1;
+    static const int FIELD___length = 2;
+
+    NANOCLR_NATIVE_DECLARE(_ctor___VOID__VOIDptr__I4);
+    NANOCLR_NATIVE_DECLARE(CopyTo___VOID__SystemSpan_1);
+    NANOCLR_NATIVE_DECLARE(NativeSpanConstructor___VOID__SZARRAY_GENERICTYPE__I4__I4);
+
+    //--//
+};
+
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+
+#if (CONFIG_NF_FEATURE_SUPPORT_REFLECTION != TRUE)
+
 struct Library_corlib_native_System_SpanByte
 {
     static const int FIELD___array = 1;
@@ -884,6 +979,8 @@ struct Library_corlib_native_System_SpanByte
 
     //--//
 };
+
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 
 struct Library_corlib_native_System_Threading_AutoResetEvent
 {
@@ -900,6 +997,10 @@ struct Library_corlib_native_System_Threading_Interlocked
     NANOCLR_NATIVE_DECLARE(Decrement___STATIC__I4__BYREF_I4);
     NANOCLR_NATIVE_DECLARE(Exchange___STATIC__I4__BYREF_I4__I4);
     NANOCLR_NATIVE_DECLARE(CompareExchange___STATIC__I4__BYREF_I4__I4__I4);
+    NANOCLR_NATIVE_DECLARE(Exchange___STATIC__OBJECT__BYREF_OBJECT__OBJECT);
+    NANOCLR_NATIVE_DECLARE(CompareExchange___STATIC__OBJECT__BYREF_OBJECT__OBJECT__OBJECT);
+    NANOCLR_NATIVE_DECLARE(Exchange___STATIC__GENERICTYPE__BYREF_GENERICTYPE__GENERICTYPE);
+    NANOCLR_NATIVE_DECLARE(CompareExchange___STATIC__GENERICTYPE__BYREF_GENERICTYPE__GENERICTYPE__GENERICTYPE);
 
     //--//
 };
@@ -956,9 +1057,8 @@ struct Library_corlib_native_System_Threading_Thread
     NANOCLR_NATIVE_DECLARE(Sleep___STATIC__VOID__I4);
     NANOCLR_NATIVE_DECLARE(SpinWait___STATIC__VOID__I4);
     NANOCLR_NATIVE_DECLARE(get_CurrentThread___STATIC__SystemThreadingThread);
-#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
-    NANOCLR_NATIVE_DECLARE(GetDomain___STATIC__SystemAppDomain);
-#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+    NANOCLR_NATIVE_DECLARE(get_ThreadSlot___STATIC__OBJECT);
+    NANOCLR_NATIVE_DECLARE(set_ThreadSlot___STATIC__VOID__OBJECT);
 
     //--//
 
@@ -972,7 +1072,11 @@ struct Library_corlib_native_System_Threading_Thread
 
 struct Library_corlib_native_System_Threading_Timeout
 {
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+    static const int FIELD_STATIC__InfiniteTimeSpan = 17;
+#else
     static const int FIELD_STATIC__InfiniteTimeSpan = 15;
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 
     //--//
 };
@@ -999,6 +1103,9 @@ struct Library_corlib_native_System_Threading_WaitHandle
 {
     NANOCLR_NATIVE_DECLARE(WaitOne___BOOLEAN__I4__BOOLEAN);
     NANOCLR_NATIVE_DECLARE(WaitMultiple___STATIC__I4__SZARRAY_SystemThreadingWaitHandle__I4__BOOLEAN__BOOLEAN);
+    NANOCLR_NATIVE_DECLARE(SignalObject___STATIC__VOID__OBJECT);
+    NANOCLR_NATIVE_DECLARE(ResetObject___STATIC__VOID__OBJECT);
+    NANOCLR_NATIVE_DECLARE(WaitObject___STATIC__BOOLEAN__OBJECT__I4);
 
     //--//
 
@@ -1012,6 +1119,13 @@ struct Library_corlib_native_System_Threading_WaitHandle
         CLR_RT_HeapBlock *objects,
         int cObjects,
         bool fWaitAll);
+};
+
+struct Library_corlib_native_System_UInt32
+{
+    static const int FIELD__m_value = 1;
+
+    //--//
 };
 
 struct Library_corlib_native_System_UInt64
@@ -1047,6 +1161,76 @@ struct Library_corlib_native_System_WeakReference
 
     //--//
 };
+
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+struct Library_corlib_native_System_Array__EmptyArray_1
+{
+    static const int FIELD_STATIC__Value = 7;
+
+    //--//
+};
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+struct Library_corlib_native_System_Collections_Generic_ICollectionDebugView_1
+{
+    static const int FIELD___collection = 1;
+
+    //--//
+};
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+struct Library_corlib_native_System_Diagnostics_DebuggerTypeProxyAttribute
+{
+    static const int FIELD___typeName = 1;
+    static const int FIELD___targetName = 2;
+    static const int FIELD___target = 3;
+
+    //--//
+};
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+struct Library_corlib_native_System_ReadOnlySpan_1__Enumerator
+{
+    static const int FIELD___span = 1;
+    static const int FIELD___index = 2;
+
+    //--//
+};
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+struct Library_corlib_native_System_Span_1__Enumerator
+{
+    static const int FIELD___span = 1;
+    static const int FIELD___index = 2;
+
+    //--//
+};
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+struct Library_corlib_native_System_SZGenericArrayEnumerator_1
+{
+    static const int FIELD_STATIC__Empty = 16;
+
+    static const int FIELD___array = 3;
+
+    //--//
+};
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+
+#if CONFIG_NF_FEATURE_SUPPORT_REFLECTION
+struct Library_corlib_native_System_SZGenericArrayEnumeratorBase
+{
+    static const int FIELD___index = 1;
+    static const int FIELD___endIndex = 2;
+
+    //--//
+};
+#endif // CONFIG_NF_FEATURE_SUPPORT_REFLECTION
 
 extern const CLR_RT_NativeAssemblyData g_CLR_AssemblyNative_mscorlib;
 

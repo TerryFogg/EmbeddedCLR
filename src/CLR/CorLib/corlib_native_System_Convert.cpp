@@ -5,7 +5,7 @@
 // See LICENSE file in the project root for full license information.
 //
 
-#include "corlib_native.h"
+#include "CorLib.h"
 #include <ctype.h>
 #include <base64.h>
 
@@ -22,7 +22,7 @@ HRESULT Library_corlib_native_System_Convert::
     NANOCLR_HEADER();
 
     char *endptr;
-    int64_t result = 0;
+    CLR_INT64 result = 0;
 
 #if CONFIG_NF_SUPPORT_ANY_BASE_CONVERSION
     // convert via strtoll / strtoull
@@ -58,7 +58,8 @@ HRESULT Library_corlib_native_System_Convert::
     {
         str++;
     }
-    endptr = NULL;
+
+    endptr = nullptr;
 
 #if CONFIG_NF_SUPPORT_ANY_BASE_CONVERSION
     // support for conversion from any base
@@ -521,67 +522,7 @@ HRESULT Library_corlib_native_System_Convert::NativeToDouble___STATIC__R8__STRIN
 HRESULT Library_corlib_native_System_Convert::
     NativeToDateTime___STATIC__VOID__STRING__BOOLEAN__BYREF_BOOLEAN__BYREF_SystemDateTime(CLR_RT_StackFrame &stack)
 {
-    NANOCLR_HEADER();
-
-    CLR_INT64 *pTicks;
-
-    char *str = (char *)stack.Arg0().RecoverString();
-    char *conversionResult = NULL;
-    // char *str = (char *)"1999-10-31 10:00:00Z";
-    uint64_t ticks;
-
-    // grab parameter with flag to throw on failure
-    bool throwOnFailure = (bool)stack.Arg1().NumericByRefConst().u1;
-
-    // check string parameter for null
-    FAULT_ON_NULL_ARG(str);
-
-    // try 'u' Universal time with sortable format (yyyy-MM-dd' 'HH:mm:ss)
-    conversionResult = Nano_strptime(str, "%Y-%m-%d %H:%M:%SZ", &ticks);
-    if (conversionResult == NULL)
-    {
-        // try 'o/O' Round Trip ISO 8601 compatible (yyyy-MM-ddTHH:mm:ss.fffffff)
-        conversionResult = Nano_strptime(str, "%Y-%m-%dT%H:%M:%S.%f", &ticks);
-    }
-
-    if (conversionResult == NULL)
-    {
-        // try 'o/O' Round Trip ISO 8601 compatible (yyyy-MM-ddTHH:mm:ss)
-        conversionResult = Nano_strptime(str, "%Y-%m-%dT%H:%M:%S", &ticks);
-    }
-
-    if (conversionResult == NULL)
-    {
-        // try 'r/R' RFC 1123 date (ddd, dd MMM yyyy HH:mm:ss)
-        conversionResult = Nano_strptime(str, "%a, %d %b %Y %H:%M:%S", &ticks);
-    }
-
-    if (conversionResult == NULL)
-    {
-        // failed to parse string
-
-        NANOCLR_SET_AND_LEAVE(CLR_E_FORMAT_EXCEPTION);
-    }
-    else
-    {
-        // get pointer to DateTime value type in parameter 3
-        pTicks = DateTime::GetValuePtr(stack.Arg3());
-        *pTicks = ticks;
-    }
-
-    NANOCLR_CLEANUP();
-
-    // set parameter reporting conversion success/failure
-    stack.Arg2().Dereference()->NumericByRef().u1 = (hr == S_OK);
-
-    // should we throw an exception?
-    if (hr != S_OK && !throwOnFailure)
-    {
-        // nope! so clear the exception
-        hr = S_OK;
-    }
-
-    NANOCLR_CLEANUP_END();
+    return NativeParse(stack, ParseDateTime, DateTime::GetValuePtr(stack.Arg3()));
 }
 
 HRESULT Library_corlib_native_System_Convert::ToBase64String___STATIC__STRING__SZARRAY_U1__I4__I4__BOOLEAN(
@@ -592,11 +533,11 @@ HRESULT Library_corlib_native_System_Convert::ToBase64String___STATIC__STRING__S
 #if CONFIG_NF_SUPPORT_ANY_BASE_CONVERSION
 
     size_t outputLength;
-    unsigned char *outArray = NULL;
-    char *outArrayWitLineBreak = NULL;
-    unsigned char *inArrayPointer = NULL;
+    unsigned char *outArray = nullptr;
+    char *outArrayWitLineBreak = nullptr;
+    uint8_t *inArrayPointer = nullptr;
     size_t lineBreakCount;
-    uint16_t offsetIndex = 0;
+    size_t offsetIndex = 0;
     size_t count = 0;
     int result;
 
@@ -617,7 +558,7 @@ HRESULT Library_corlib_native_System_Convert::ToBase64String___STATIC__STRING__S
     outArray = (unsigned char *)platform_malloc(outputLength + 1);
 
     // check if have allocation
-    if (outArray == NULL)
+    if (outArray == nullptr)
     {
         NANOCLR_SET_AND_LEAVE(CLR_E_OUT_OF_MEMORY);
     }
@@ -696,7 +637,7 @@ HRESULT Library_corlib_native_System_Convert::ToBase64String___STATIC__STRING__S
     // need to free memory from arrays
     platform_free((void *)outArray);
 
-    if (outArrayWitLineBreak != NULL)
+    if (outArrayWitLineBreak != nullptr)
     {
         platform_free((void *)outArrayWitLineBreak);
     }
@@ -716,9 +657,9 @@ HRESULT Library_corlib_native_System_Convert::FromBase64String___STATIC__SZARRAY
 
 #if CONFIG_NF_SUPPORT_ANY_BASE_CONVERSION
 
-    CLR_RT_HeapBlock_String *inString = NULL;
+    CLR_RT_HeapBlock_String *inString = nullptr;
     size_t outputLength;
-    unsigned char *outArray = NULL;
+    unsigned char *outArray = nullptr;
     CLR_UINT8 *returnArray;
     int result;
     size_t length;
@@ -736,7 +677,7 @@ HRESULT Library_corlib_native_System_Convert::FromBase64String___STATIC__SZARRAY
     // alloc output array
     outArray = (unsigned char *)platform_malloc(outputLength + 1);
     // check malloc success
-    if (outArray == NULL)
+    if (outArray == nullptr)
     {
         NANOCLR_SET_AND_LEAVE(CLR_E_OUT_OF_MEMORY);
     }
@@ -760,10 +701,11 @@ HRESULT Library_corlib_native_System_Convert::FromBase64String___STATIC__SZARRAY
 
     // create heap block array instance with appropriate size (the length of the output array)
     // and type (byte which is uint8_t)
-    NANOCLR_CHECK_HRESULT(CLR_RT_HeapBlock_Array::CreateInstance(
-        stack.PushValueAndClear(),
-        outputLength,
-        g_CLR_RT_WellKnownTypes.m_UInt8));
+    NANOCLR_CHECK_HRESULT(
+        CLR_RT_HeapBlock_Array::CreateInstance(
+            stack.PushValueAndClear(),
+            static_cast<CLR_UINT32>(outputLength),
+            g_CLR_RT_WellKnownTypes.UInt8));
 
     // get a pointer to the array in the heap block array just created
     returnArray = stack.TopValue().DereferenceArray()->GetFirstElement();
@@ -856,249 +798,4 @@ int64_t Library_corlib_native_System_Convert::GetIntegerFromHexString(char *str)
     }
 
     return returnValue;
-}
-
-/////////////////////////////////////////////////////////////
-// support functions for string to date/time conversion    //
-// heavily inspired in the strptime from the GNU C library //
-/////////////////////////////////////////////////////////////
-
-static const char *abday[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-static const char *abmon[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-
-static int nano_strncasecmp(const char *s1, const char *s2, size_t n)
-{
-    if (n != 0)
-    {
-        const unsigned char *us1 = (const unsigned char *)s1;
-        const unsigned char *us2 = (const unsigned char *)s2;
-
-        do
-        {
-            if (tolower(*us1) != tolower(*us2++))
-            {
-                return tolower(*us1) - tolower(*--us2);
-            }
-
-            if (*us1++ == '\0')
-            {
-                break;
-            }
-
-        } while (--n != 0);
-    }
-
-    return 0;
-}
-
-static int nano_conv_num(const char **buf, int *dest, int lowerLimit, int upperLimit)
-{
-    int result = 0;
-
-    // The limit also determines the number of valid digits
-    int runningLimit = upperLimit;
-
-    if (**buf < '0' || **buf > '9')
-    {
-        return 0;
-    }
-
-    do
-    {
-        result *= 10;
-        result += *(*buf)++ - '0';
-        runningLimit /= 10;
-    } while ((result * 10 <= upperLimit) && runningLimit && **buf >= '0' && **buf <= '9');
-
-    if (result < lowerLimit || result > upperLimit)
-    {
-        return 0;
-    }
-
-    *dest = result;
-
-    return (1);
-}
-
-char *Library_corlib_native_System_Convert::Nano_strptime(const char *buf, const char *format, uint64_t *ticks)
-{
-    char c;
-    const char *bufPointer;
-    size_t len = 0;
-    int i, value = 0;
-    int extraTicks = 0;
-    SYSTEMTIME st;
-
-    memset(&st, 0, sizeof(SYSTEMTIME));
-
-    // reset this so it doesn't return wrong values in case of error
-    *ticks = 0;
-
-    bufPointer = buf;
-
-    while ((c = *format) != '\0')
-    {
-        // consume white-space
-        if (isspace((int)c))
-        {
-            while (isspace((int)*bufPointer))
-            {
-                bufPointer++;
-            }
-
-            format++;
-            continue;
-        }
-
-        if ((c = *format++) != '%')
-        {
-            goto literal;
-        }
-
-        switch (c = *format++)
-        {
-            // "%%" is converted to "%"
-            case '%':
-            literal:
-                if (c != *bufPointer++)
-                {
-                    return NULL;
-                }
-                break;
-
-            // "Elementary" conversion rules.
-            // day of week (abbreviation)
-            case 'a':
-                for (i = 0; i < 7; i++)
-                {
-                    // Full name not implemented
-
-                    // Abbreviated name
-                    len = hal_strlen_s(abday[i]);
-                    if (nano_strncasecmp(abday[i], bufPointer, len) == 0)
-                    {
-                        break;
-                    }
-                }
-
-                // no match
-                if (i == 7)
-                {
-                    return NULL;
-                }
-
-                st.wDayOfWeek = i;
-                bufPointer += len;
-                break;
-
-            // month (2 digits)
-            case 'b':
-                for (i = 0; i < 12; i++)
-                {
-                    // Full name not implemented
-
-                    // Abbreviated name
-                    len = hal_strlen_s(abmon[i]);
-                    if (nano_strncasecmp(abmon[i], bufPointer, len) == 0)
-                    {
-                        break;
-                    }
-                }
-
-                // no match
-                if (i == 12)
-                {
-                    return NULL;
-                }
-
-                st.wMonth = i + 1;
-                bufPointer += len;
-                break;
-
-            // day of month (2 digits)
-            case 'd':
-                if (!(nano_conv_num(&bufPointer, &value, 1, 31)))
-                {
-                    return NULL;
-                }
-                st.wDay = value;
-                break;
-
-            // hour (24-hour)
-            case 'H':
-                if (!(nano_conv_num(&bufPointer, &value, 0, 23)))
-                {
-                    return NULL;
-                }
-                st.wHour = value;
-                break;
-
-            // minutes (2 digits)
-            case 'M':
-                if (!(nano_conv_num(&bufPointer, &value, 0, 59)))
-                {
-                    return NULL;
-                }
-                st.wMinute = value;
-                break;
-
-            // month (2 digits)
-            case 'm':
-                if (!(nano_conv_num(&bufPointer, &value, 1, 12)))
-                {
-                    return NULL;
-                }
-                st.wMonth = value;
-                break;
-
-            // seconds (2 digits)
-            case 'S':
-                if (!(nano_conv_num(&bufPointer, &value, 0, 59)))
-                {
-                    return NULL;
-                }
-                st.wSecond = value;
-                break;
-
-            // year (4 digits)
-            case 'Y':
-                if (!(nano_conv_num(&bufPointer, &value, 0, 9999)))
-                {
-                    return NULL;
-                }
-
-                st.wYear = value;
-                break;
-
-            // ticks (any length)
-            case 'f':
-                if (!(nano_conv_num(&bufPointer, &value, 0, 9999999)))
-                {
-                    return NULL;
-                }
-
-                extraTicks = value;
-                break;
-
-            // Miscellaneous conversions
-            // Any kind of white-space
-            case 'n':
-            case 't':
-                while (isspace((int)*bufPointer))
-                {
-                    bufPointer++;
-                }
-                break;
-
-                // Unknown/unsupported conversion
-            default:
-                return NULL;
-        }
-    }
-
-    // convert to .NET ticks
-    *ticks = HAL_Time_ConvertFromSystemTimeWithTicks(&st, extraTicks);
-
-    // return whatever is left on the buffer
-    return ((char *)bufPointer);
 }

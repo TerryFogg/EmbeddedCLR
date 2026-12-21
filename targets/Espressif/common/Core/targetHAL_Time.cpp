@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright (c) .NET Foundation and Contributors
 // See LICENSE file in the project root for full license information.
 //
@@ -118,10 +118,6 @@ char* DateTimeToString(const int64_t& time)
     return rgBuffer;
 }
 
-const char* HAL_Time_CurrentDateTimeToString()
-{
-    return DateTimeToString(HAL_Time_CurrentDateTime(false));
-}
 
 uint64_t CPU_MillisecondsToTicks(uint64_t ticks)
 {

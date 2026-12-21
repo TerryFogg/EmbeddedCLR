@@ -26,7 +26,7 @@ HRESULT Library_corlib_native_System_Delegate::GetInvocationList___SZARRAY_Syste
     CLR_RT_HeapBlock_Delegate_List *lst = (CLR_RT_HeapBlock_Delegate_List *)dlg;
 
     int delegatesCount = 0;
-    CLR_RT_HeapBlock *returnArray = NULL;
+    CLR_RT_HeapBlock *returnArray = nullptr;
 
     // put the return array on the stack
     CLR_RT_HeapBlock &top = stack.PushValueAndClear();
@@ -45,7 +45,7 @@ HRESULT Library_corlib_native_System_Delegate::GetInvocationList___SZARRAY_Syste
 
     // create the result array
     NANOCLR_CHECK_HRESULT(
-        CLR_RT_HeapBlock_Array::CreateInstance(top, delegatesCount, g_CLR_RT_WellKnownTypes.m_Delegate));
+        CLR_RT_HeapBlock_Array::CreateInstance(top, delegatesCount, g_CLR_RT_WellKnownTypes.Delegate));
 
     if (delegatesCount > 0)
     {
@@ -62,7 +62,7 @@ HRESULT Library_corlib_native_System_Delegate::GetInvocationList___SZARRAY_Syste
 
                 // create an instance of delegate
                 NANOCLR_CHECK_HRESULT(
-                    g_CLR_RT_ExecutionEngine.NewObjectFromIndex(*returnArray, g_CLR_RT_WellKnownTypes.m_Delegate));
+                    g_CLR_RT_ExecutionEngine.NewObjectFromIndex(*returnArray, g_CLR_RT_WellKnownTypes.Delegate));
 
                 // fetch delegate from list
                 dlg = ptr[i].DereferenceDelegate();
@@ -76,7 +76,7 @@ HRESULT Library_corlib_native_System_Delegate::GetInvocationList___SZARRAY_Syste
         {
             // create an instance of delegate
             NANOCLR_CHECK_HRESULT(
-                g_CLR_RT_ExecutionEngine.NewObjectFromIndex(*returnArray, g_CLR_RT_WellKnownTypes.m_Delegate));
+                g_CLR_RT_ExecutionEngine.NewObjectFromIndex(*returnArray, g_CLR_RT_WellKnownTypes.Delegate));
             // set delegate reference to return element
             returnArray->SetObjectReference(dlg);
         }
@@ -98,12 +98,33 @@ HRESULT Library_corlib_native_System_Delegate::get_Method___SystemReflectionMeth
 
     {
         CLR_RT_HeapBlock &top = stack.PushValue();
-        CLR_RT_HeapBlock *hbObj;
+        CLR_RT_MethodDef_Index ftn = dlg->DelegateFtn();
+        CLR_RT_MethodDef_Instance inst{};
+        CLR_RT_TypeDef_Index declaring;
+        CLR_RT_TypeSpec_Index row;
+        CLR_UINT16 slot = 0;
 
-        NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(top, g_CLR_RT_WellKnownTypes.m_MethodInfo));
-        hbObj = top.Dereference();
+        if (inst.InitializeFromIndex(ftn))
+        {
+            declaring.Set(inst.Assembly(), inst.CrossReference().GetOwner());
 
-        hbObj->SetReflection(dlg->DelegateFtn());
+            if (NANOCLR_INDEX_IS_VALID(dlg->m_genericTypeSpec))
+            {
+                slot = CLR_RT_TypeSystem::GetGenericOwnerSlot(dlg->m_genericTypeSpec);
+            }
+
+            if (!CLR_RT_TypeSystem::GetGenericOwnerRow(slot, declaring, row))
+            {
+                slot = 0;
+            }
+
+            if (inst.target->genericParamCount > 0 && NANOCLR_INDEX_IS_VALID(dlg->m_genericMethodSpec))
+            {
+                slot = CLR_RT_GenericInstantiation::GetMethodInstanceSlot(dlg->m_genericMethodSpec, slot);
+            }
+        }
+
+        NANOCLR_CHECK_HRESULT(Library_corlib_native_System_Reflection_MethodBase::NewMethodInfo(top, ftn, slot));
     }
 
     NANOCLR_NOCLEANUP();
@@ -190,7 +211,7 @@ CLR_RT_HeapBlock_Delegate *Library_corlib_native_System_Delegate::GetLastDelegat
 
             if (lst->m_length == 0)
             {
-                dlg = NULL;
+                dlg = nullptr;
             }
             else
             {

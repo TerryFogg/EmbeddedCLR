@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) .NET Foundation and Contributors
 // Portions Copyright (c) Microsoft Corporation.  All rights reserved.
 // See LICENSE file in the project root for full license information.
@@ -80,7 +80,7 @@
 #define PORT_NUMBER_MASK 0x00FF
 
 // Macro to extract the transport type from a COM_HANDLE
-#define ExtractTransport(x) ((unsigned int)(x)&TRANSPORT_MASK)
+#define ExtractTransport(x) ((unsigned int)(x) & TRANSPORT_MASK)
 
 // Macro to extract well-known system event flag ids from a COM_HANDLE
 #define ExtractEventFromTransport(x)                                                                                   \
@@ -113,7 +113,7 @@
 #define ConvertCOM_DebugHandle(x) ((COM_HANDLE)((x) + DEBUG_TRANSPORT + 1))
 
 // Extracts a Socket transport port id from a SOCKET_TRASNPORT COM_HANDLE
-#define ConvertCOM_SockPort(x) (((x)&PORT_NUMBER_MASK) - 1)
+#define ConvertCOM_SockPort(x) (((x) & PORT_NUMBER_MASK) - 1)
 
 typedef unsigned int FLASH_WORD;
 
@@ -141,8 +141,8 @@ template <class T> class HAL_DblLinkedNode
   public:
     void Initialize()
     {
-        m_nextNode = NULL;
-        m_prevNode = NULL;
+        m_nextNode = nullptr;
+        m_prevNode = nullptr;
     }
 
     T *Next() const
@@ -165,7 +165,7 @@ template <class T> class HAL_DblLinkedNode
 
     bool IsLinked() const
     {
-        return m_nextNode != NULL;
+        return m_nextNode != nullptr;
     }
 
     //--//
@@ -191,8 +191,8 @@ template <class T> class HAL_DblLinkedNode
         if (next)
             next->m_prevNode = prev;
 
-        m_nextNode = NULL;
-        m_prevNode = NULL;
+        m_nextNode = nullptr;
+        m_prevNode = nullptr;
     }
 };
 
@@ -222,7 +222,7 @@ template <class T> class HAL_DblLinkedList
     void Initialize()
     {
         m_first = Tail();
-        m_null = NULL;
+        m_null = nullptr;
         m_last = Head();
     }
 
@@ -232,7 +232,7 @@ template <class T> class HAL_DblLinkedList
         T *ptrNext;
         int num = 0;
 
-        for (ptr = FirstNode(); (ptrNext = ptr->Next()) != NULL; ptr = ptrNext)
+        for (ptr = FirstNode(); (ptrNext = ptr->Next()) != nullptr; ptr = ptrNext)
         {
             num++;
         }
@@ -258,12 +258,12 @@ template <class T> class HAL_DblLinkedList
     T *FirstValidNode() const
     {
         T *res = m_first;
-        return res->Next() ? res : NULL;
+        return res->Next() ? res : nullptr;
     }
     T *LastValidNode() const
     {
         T *res = m_last;
-        return res->Prev() ? res : NULL;
+        return res->Prev() ? res : nullptr;
     }
 
     T *Head() const
@@ -292,7 +292,7 @@ template <class T> class HAL_DblLinkedList
     bool Exists(T *searchNode)
     {
         T *node = FirstValidNode();
-        while (node != NULL && node != searchNode)
+        while (node != nullptr && node != searchNode)
         {
             if (node == node->Next())
             {
@@ -300,7 +300,7 @@ template <class T> class HAL_DblLinkedList
             }
             node = node->Next();
         }
-        return (node == NULL ? false : true);
+        return (node == nullptr ? false : true);
     }
 #endif
 
@@ -402,7 +402,7 @@ template <typename T> class Hal_Queue_UnknownSize
     T *operator[](int index)
     {
         if (index < 0 || index >= NumberOfElements())
-            return NULL;
+            return nullptr;
 
         return &m_data[(m_reader + index) % m_size];
     }
@@ -412,7 +412,7 @@ template <typename T> class Hal_Queue_UnknownSize
         size_t oldWriter = m_writer;
 
         if (m_full)
-            return NULL;
+            return nullptr;
 
         m_writer++;
         if (m_writer == m_size)
@@ -427,7 +427,7 @@ template <typename T> class Hal_Queue_UnknownSize
     T *Peek()
     {
         if (m_writer == m_reader && !m_full)
-            return NULL;
+            return nullptr;
 
         return &m_data[m_reader];
     }
@@ -437,7 +437,7 @@ template <typename T> class Hal_Queue_UnknownSize
         size_t oldReader = m_reader;
 
         if (m_reader == m_writer && !m_full)
-            return (T *)NULL;
+            return (T *)nullptr;
 
         m_reader++;
         if (m_reader == m_size)
@@ -456,7 +456,7 @@ template <typename T> class Hal_Queue_UnknownSize
         if (m_full || (nElements == 0))
         {
             nElements = 0;
-            return NULL;
+            return nullptr;
         }
 
         if (m_writer < m_reader)
@@ -482,7 +482,7 @@ template <typename T> class Hal_Queue_UnknownSize
         size_t max = 0;
 
         if (nElements == 0)
-            return NULL;
+            return nullptr;
 
         if ((m_reader == m_writer) && !m_full)
         {
@@ -490,7 +490,7 @@ template <typename T> class Hal_Queue_UnknownSize
             // reset the reader/writer to maximize push potential
             m_reader = 0;
             m_writer = 0;
-            return NULL;
+            return nullptr;
         }
 
         if (m_writer <= m_reader)
@@ -754,7 +754,7 @@ template <typename T> class HAL_RingBuffer
 
             // store size of tail
             size_t tailSize = _write_index;
-            T *tempBuffer = NULL;
+            T *tempBuffer = nullptr;
 
             if (tailSize > 0)
             {
@@ -791,6 +791,13 @@ template <typename T> class HAL_RingBuffer
     }
 };
 
+//--//
+
+// #include <..\Initialization\MasterConfig.h>
+
+//--//
+
+// hal cleanup for CLR reboot
 
 void nanoHAL_Initialize();
 void nanoHAL_Uninitialize(bool isPoweringDown);
@@ -799,11 +806,76 @@ typedef void (*ON_SOFT_REBOOT_HANDLER)(void);
 
 void HAL_AddSoftRebootHandler(ON_SOFT_REBOOT_HANDLER handler);
 
+//--//
+
+//--//
+
+//--//
+
+//--//
 
 extern bool g_fDoNotUninitializeDebuggerPort;
 
+//--//
+
 #include <nanoPAL_Network.h>
 #include <nanoPAL.h>
+// #include <drivers.h>
+
+/////////////////////////////////////////////////////////////////////
+//
+// Chipset
+//
+
+//// boot
+// #include <CPU_BOOT_decl.h>
+//
+//// Cache driver
+// #include <CPU_MMU_decl.h>
+//
+//// Cache driver
+// #include <CPU_CACHE_decl.h>
+//
+//// Gp I/O driver
+// #include <CPU_INTC_decl.h>
+//
+//  Gp I/O driver
+#include <CPU_GPIO_decl.h>
+
+//
+// SPI driver
+#include <nanoHAL_Spi.h>
+
+//
+//// External bus interface driver
+// #include <CPU_EBIU_decl.h>
+//
+//// Power control unit
+// #include <CPU_PCU_decl.h>
+//
+//// Clock management unit driver
+// #include <CPU_CMU_decl.h>
+//
+//// DMA driver
+// #include <CPU_DMA_decl.h>
+//
+// #include <PerformanceCounters_decl.h>
+//
+//// Virtual Key
+// #include <VirtualKey_decl.h>
+//
+
+//// Power API
+// #include <Power_decl.h>
+
+//
+// Chipset
+//
+/////////////////////////////////////////////////////////////////////
+
+// #include <drivers.h>
+
+// platform_selector.h (from MasterConfig.h)
 
 #if defined(_WIN32)
 
@@ -816,8 +888,17 @@ extern bool g_fDoNotUninitializeDebuggerPort;
 #define ASSERT_IRQ_MUST_BE_ON()
 #endif
 
-#elif defined(__arm__) | defined(PLATFORM_ESP32)
-// nothing to define here just to help the nanoCLR VS project to build hapilly
+#elif defined(__arm__) || defined(PLATFORM_ESP32)
+// Embedded targets must provide lock primitives in targetHAL.h
+
+#elif defined(PLATFORM_POSIX_HOST)
+// nothing to define here just to help the nanoCLR VS project to build happily
+// for POSIX: GLOBAL_LOCK/UNLOCK may be provided by the platform HAL layer
+#ifndef GLOBAL_LOCK
+#define GLOBAL_LOCK()
+#define GLOBAL_UNLOCK()
+#define ASSERT_IRQ_MUST_BE_ON()
+#endif
 #else
 #error Unsupported platform
 #endif

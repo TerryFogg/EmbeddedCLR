@@ -21,24 +21,26 @@
 //#if defined(_MSC_VER)
 struct CLR_DBG_Commands
 {
-    static const unsigned int c_Monitor_Ping               = 0x00000000; // The payload is empty, this command is used to let the other side know we are here...
-    static const unsigned int c_Monitor_Message            = 0x00000001; // The payload is composed of the string characters, no zero at the end.
-    static const unsigned int c_Monitor_ReadMemory         = 0x00000002;
-    static const unsigned int c_Monitor_WriteMemory        = 0x00000003;
-    static const unsigned int c_Monitor_CheckMemory        = 0x00000004;
-    static const unsigned int c_Monitor_EraseMemory        = 0x00000005;
-    static const unsigned int c_Monitor_Execute            = 0x00000006;
-    static const unsigned int c_Monitor_Reboot             = 0x00000007;
-    static const unsigned int c_Monitor_MemoryMap          = 0x00000008;
-    static const unsigned int c_Monitor_ProgramExit        = 0x00000009; // The payload is empty, this command is used to tell the PC of a program termination
-    static const unsigned int c_Monitor_CheckSignature     = 0x0000000A;
-    static const unsigned int c_Monitor_DeploymentMap      = 0x0000000B;
-    static const unsigned int c_Monitor_FlashSectorMap     = 0x0000000C;
-    static const unsigned int c_Monitor_OemInfo            = 0x0000000E;
-    static const unsigned int c_Monitor_QueryConfiguration = 0x0000000F;
-    static const unsigned int c_Monitor_UpdateConfiguration= 0x00000010;
-    static const unsigned int c_Monitor_StorageOperation   = 0x00000011;
-    static const unsigned int c_Monitor_TargetInfo         = 0x00000020;
+    static const unsigned int c_Monitor_Ping                    = 0x00000000; // The payload is empty, this command is used to let the other side know we are here...
+    static const unsigned int c_Monitor_Message                 = 0x00000001; // The payload is composed of the string characters, no zero at the end.
+    static const unsigned int c_Monitor_ReadMemory              = 0x00000002;
+    static const unsigned int c_Monitor_WriteMemory             = 0x00000003;
+    static const unsigned int c_Monitor_CheckMemory             = 0x00000004;
+    static const unsigned int c_Monitor_EraseMemory             = 0x00000005;
+    static const unsigned int c_Monitor_Execute                 = 0x00000006;
+    static const unsigned int c_Monitor_Reboot                  = 0x00000007;
+    static const unsigned int c_Monitor_MemoryMap               = 0x00000008;
+    static const unsigned int c_Monitor_ProgramExit             = 0x00000009; // The payload is empty, this command is used to tell the PC of a program termination
+    static const unsigned int c_Monitor_CheckSignature          = 0x0000000A;
+    static const unsigned int c_Monitor_DeploymentMap           = 0x0000000B;
+    static const unsigned int c_Monitor_FlashSectorMap          = 0x0000000C;
+    static const unsigned int c_Monitor_OemInfo                 = 0x0000000E;
+    static const unsigned int c_Monitor_QueryConfiguration      = 0x0000000F;
+    static const unsigned int c_Monitor_StorageOperation        = 0x00000011;
+    static const unsigned int c_Monitor_ConfigurationInfo       = 0x00000012;
+    static const unsigned int c_Monitor_ConfigurationOperation  = 0x00000013;
+    static const unsigned int c_Monitor_Authenticate            = 0x00000014;
+    static const unsigned int c_Monitor_TargetInfo              = 0x00000020;
 
     //--//
 
@@ -62,6 +64,7 @@ struct CLR_DBG_Commands
         static const unsigned int c_ClrOnly                 = 2;
         static const unsigned int c_WaitForDebugger         = 4;
         static const unsigned int c_EnterProprietaryBooter  = 8;
+        static const unsigned int c_EnterMcubootSerial      = 16;
 
         unsigned int m_flags;
     };
@@ -130,10 +133,12 @@ struct CLR_DBG_Commands
     static const unsigned int c_Debugging_Thread_GetException            = 0x00020016; // Gets the current exception.
     static const unsigned int c_Debugging_Thread_Unwind                  = 0x00020017; // Unwinds to given stack frame.
     static const unsigned int c_Debugging_Thread_CreateEx                = 0x00020018; // Creates a new thread but Thread.CurrentThread will return the identity of the passed thread.
+    static const unsigned int c_Debugging_Thread_CreateGeneric           = 0x00020019; // Thread_CreateEx with type arguments.
     static const unsigned int c_Debugging_Thread_Get                     = 0x00021000; // Gets the current thread.
                                                                  
     static const unsigned int c_Debugging_Stack_Info                     = 0x00020020; // Gets more info on a stack frame.
     static const unsigned int c_Debugging_Stack_SetIP                    = 0x00020021; // Sets the IP on a given thread.
+    static const unsigned int c_Debugging_Stack_GenericContext           = 0x00020022; // Gets the type arguments of a stack frame.
                                                                  
     static const unsigned int c_Debugging_Value_ResizeScratchPad         = 0x00020030; // Resizes the scratchpad area.
     static const unsigned int c_Debugging_Value_GetStack                 = 0x00020031; // Reads a value from the stack frame.
@@ -147,6 +152,9 @@ struct CLR_DBG_Commands
     static const unsigned int c_Debugging_Value_AllocateString           = 0x00020039; // Creates a new instance of a string.
     static const unsigned int c_Debugging_Value_AllocateArray            = 0x0002003A; // Creates a new instance of an array.
     static const unsigned int c_Debugging_Value_Assign                   = 0x0002003B; // Assigns a value to another value.
+    static const unsigned int c_Debugging_Value_GetGenericStaticField    = 0x0002003C; // Reads a static field of a closed generic type.
+    static const unsigned int c_Debugging_Value_GenericContext           = 0x0002003D; // Closed declaring type of a method for an object.
+    static const unsigned int c_Debugging_Value_AllocateGenericObject    = 0x0002003E; // Creates a new instance of a closed generic type.
                                                                  
     static const unsigned int c_Debugging_TypeSys_Assemblies             = 0x00020040; // Lists all the assemblies in the system.
     static const unsigned int c_Debugging_TypeSys_AppDomains             = 0x00020044; // Lists all the AppDomans loaded.
@@ -242,11 +250,11 @@ struct CLR_DBG_Commands
         
         struct __nfpack NativeAssemblyDetails
         {
-            uint32_t CheckSum;
-            NFVersion Version;
+            uint32_t ContractHash;
             uint8_t AssemblyName[128];
-
         };
+
+        CT_ASSERT(sizeof(NativeAssemblyDetails) == 132)
 
         union ReplyUnion
         {
@@ -548,7 +556,65 @@ struct CLR_DBG_Commands
         CLR_UINT32 m_depthOfEvalStack;
     };
 
+    struct Debugging_Stack_GenericContext
+    {
+        static const CLR_UINT32 c_MaxNodes = 32;
+
+        CLR_UINT32 m_pid;
+        CLR_UINT32 m_depth;
+
+        struct Node
+        {
+            CLR_RT_TypeDef_Index m_td;
+            CLR_UINT8 m_dt;
+            CLR_UINT8 m_levels;
+            CLR_UINT8 m_argCount;
+            CLR_UINT8 m_position;
+        };
+
+        struct Reply
+        {
+            CLR_UINT32 m_typeNodes;
+            CLR_UINT32 m_methodArguments;
+            CLR_UINT32 m_methodNodes;
+            Node m_nodes[c_MaxNodes];
+        };
+    };
+
+    struct Debugging_Thread_CreateGeneric
+    {
+        CLR_RT_MethodDef_Index m_md;
+        int m_scratchPad;
+        CLR_UINT32 m_pid;
+
+        CLR_UINT32 m_typeNodes;
+        CLR_UINT32 m_methodArguments;
+        CLR_UINT32 m_methodNodes;
+        Debugging_Stack_GenericContext::Node m_nodes[Debugging_Stack_GenericContext::c_MaxNodes];
+
+        struct Reply
+        {
+            CLR_UINT32 m_pid;
+        };
+    };
+
+    struct Debugging_Value_GetGenericStaticField
+    {
+        CLR_RT_FieldDef_Index m_fd;
+        CLR_UINT32 m_typeNodes;
+        Debugging_Stack_GenericContext::Node m_nodes[Debugging_Stack_GenericContext::c_MaxNodes];
+
+        //
+        // The reply is an array of Debugging_Value
+        //
+    };
+
     //--//
+
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // !!! KEEP IN SYNC WITH nanoFramework.Tools.Debugger.WireProtocol.Commands.Debugging_Value (in managed code) !!! //
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     struct Debugging_Value
     {
@@ -576,6 +642,12 @@ struct CLR_DBG_Commands
         // For DATATYPE_VALUETYPE or DATATYPE_CLASSTYPE
         //
         CLR_RT_TypeDef_Index    m_td;
+
+        //
+        // For a generic instance: DATATYPE_CLASS or DATATYPE_VALUETYPE with HB_GenericInstance
+        // set in m_flags. Zero otherwise.
+        //
+        CLR_RT_TypeSpec_Index    m_ts;
 
         //
         // For DATATYPE_SZARRAY
@@ -618,7 +690,9 @@ struct CLR_DBG_Commands
 
     struct Debugging_Value_GetField
     {
-        CLR_RT_HeapBlock *    m_heapblock;
+        // this is a heap block handle (see HandleToHeapBlock in Debugger.cpp)
+        // has to be stored as CLR_UINT32 because CLR_RT_HeapBlock * has different size on 32 and 64 bit platforms
+        CLR_UINT32            m_heapblock;
         CLR_UINT32            m_offset;
         CLR_RT_FieldDef_Index m_fd;
 
@@ -630,8 +704,10 @@ struct CLR_DBG_Commands
 
     struct Debugging_Value_GetArray
     {
-        CLR_RT_HeapBlock *m_heapblock;
-        CLR_UINT32        m_index;
+        // this is a heap block handle (see HandleToHeapBlock in Debugger.cpp)
+        // has to be stored as CLR_UINT32 because CLR_RT_HeapBlock * has different size on 32 and 64 bit platforms
+        CLR_UINT32 m_heapblock;
+        CLR_UINT32 m_index;
 
 
         //
@@ -641,7 +717,9 @@ struct CLR_DBG_Commands
 
     struct Debugging_Value_GetBlock
     {
-        CLR_RT_HeapBlock *m_heapblock;
+        // this is a heap block handle (see HandleToHeapBlock in Debugger.cpp)
+        // has to be stored as CLR_UINT32 because CLR_RT_HeapBlock * has different size on 32 and 64 bit platforms
+        CLR_UINT32 m_heapblock;
 
 
         //
@@ -651,7 +729,7 @@ struct CLR_DBG_Commands
 
     struct Debugging_Value_GetScratchPad
     {
-        CLR_UINT32 m_idx;
+        CLR_UINT32 m_index;
 
 
         //
@@ -661,16 +739,20 @@ struct CLR_DBG_Commands
 
     struct Debugging_Value_SetBlock
     {
-        CLR_RT_HeapBlock *m_heapblock;
-        CLR_UINT32        m_dt;                // CLR_RT_HeapBlock::DataType ()
-        CLR_UINT8         m_builtinValue[8];
+        // this is a heap block handle (see HandleToHeapBlock in Debugger.cpp)
+        // has to be stored as CLR_UINT32 because CLR_RT_HeapBlock * has different size on 32 and 64 bit platforms
+        CLR_UINT32 m_heapblock;
+        CLR_UINT32 m_dt;                // CLR_RT_HeapBlock::DataType ()
+        CLR_UINT8  m_builtinValue[8];
     };
 
     struct Debugging_Value_SetArray
     {
-        CLR_RT_HeapBlock_Array *m_heapblock;
-        CLR_UINT32              m_index;
-        CLR_UINT8               m_builtinValue[8];
+        // this is a heap block handle to a CLR_RT_HeapBlock_Array (see HandleToHeapBlock in Debugger.cpp)
+        // has to be stored as CLR_UINT32 because CLR_RT_HeapBlock_Array * has different size on 32 and 64 bit platforms
+        CLR_UINT32 m_heapblock;
+        CLR_UINT32 m_index;
+        CLR_UINT8  m_builtinValue[8];
     };
 
     //--//
@@ -679,6 +761,27 @@ struct CLR_DBG_Commands
     {
         int                  m_index;
         CLR_RT_TypeDef_Index m_td;
+
+        //
+        // The reply is an array of Debugging_Value
+        //
+    };
+
+    struct Debugging_Value_GenericContext
+    {
+        CLR_UINT32 m_heapblock;
+        CLR_RT_MethodDef_Index m_md;
+
+        //
+        // The reply is a Debugging_Stack_GenericContext::Reply
+        //
+    };
+
+    struct Debugging_Value_AllocateGenericObject
+    {
+        int m_index;
+        CLR_UINT32 m_typeNodes;
+        Debugging_Stack_GenericContext::Node m_nodes[Debugging_Stack_GenericContext::c_MaxNodes];
 
         //
         // The reply is an array of Debugging_Value
@@ -709,8 +812,10 @@ struct CLR_DBG_Commands
 
     struct Debugging_Value_Assign
     {
-        CLR_RT_HeapBlock *m_heapblockSrc;
-        CLR_RT_HeapBlock *m_heapblockDst;
+        // these are heap block handles (see HandleToHeapBlock in Debugger.cpp)
+        // have to be stored as CLR_UINT32 because CLR_RT_HeapBlock * has different size on 32 and 64 bit platforms
+        CLR_UINT32 m_heapblockSrc;
+        CLR_UINT32 m_heapblockDst;
 
         //
         // The reply is an array of Debugging_Value
@@ -749,7 +854,7 @@ struct CLR_DBG_Commands
 
     struct Debugging_Resolve_Assembly
     {
-         CLR_RT_Assembly_Index m_idx;
+         CLR_RT_Assembly_Index m_index;
 
          struct Reply
          {
@@ -795,7 +900,9 @@ struct CLR_DBG_Commands
     struct Debugging_Resolve_VirtualMethod
     {
         CLR_RT_MethodDef_Index m_md;
-        CLR_RT_HeapBlock      *m_obj;
+        // this is a heap block handle (see HandleToHeapBlock in Debugger.cpp)
+        // has to be stored as CLR_UINT32 because CLR_RT_HeapBlock * has different size on 32 and 64 bit platforms
+        CLR_UINT32 m_obj;
 
         struct Reply
         {
@@ -904,12 +1011,24 @@ private:
     HRESULT            CreateListOfThreads(                 CLR_DBG_Commands::Debugging_Thread_List ::Reply*& cmdReply, int& totLen );
     HRESULT            CreateListOfCalls  ( CLR_INT32 pid, CLR_DBG_Commands::Debugging_Thread_Stack::Reply*& cmdReply, int& totLen );
 
-    CLR_RT_Assembly   *IsGoodAssembly( CLR_IDX                       idxAssm                                  );
+    CLR_RT_Assembly   *IsGoodAssembly( CLR_INDEX                       indexAssm                                  );
     bool               CheckTypeDef  ( const CLR_RT_TypeDef_Index&   td     , CLR_RT_TypeDef_Instance&   inst );
     bool               CheckFieldDef ( const CLR_RT_FieldDef_Index&  fd     , CLR_RT_FieldDef_Instance&  inst );
     bool               CheckMethodDef( const CLR_RT_MethodDef_Index& md     , CLR_RT_MethodDef_Instance& inst );
 
-    bool               GetValue( WP_Message *msg, CLR_RT_HeapBlock *ptr, CLR_RT_HeapBlock *reference, CLR_RT_TypeDef_Instance *pTD );
+    bool CheckTypeNodes(const struct CLR_RT_GenericInstanceNode *nodes, int count, int trees);
+    bool FindClosedType(
+        const CLR_DBG_Commands::Debugging_Stack_GenericContext::Node *wireNodes,
+        CLR_UINT32 count,
+        const CLR_RT_TypeDef_Index &declaring,
+        struct CLR_RT_GenericInstance *&record);
+    bool FindMethodArguments(
+        const CLR_DBG_Commands::Debugging_Stack_GenericContext::Node *wireNodes,
+        CLR_UINT32 count,
+        CLR_UINT32 arguments,
+        CLR_RT_MethodSpec_Index &methodSpec);
+
+    bool               GetValue( WP_Message *msg, CLR_RT_HeapBlock *ptr, CLR_RT_HeapBlock *reference, CLR_RT_TypeDef_Instance *pTD);
 
     bool AllocateAndQueueMessage( CLR_UINT32 cmd, unsigned int length, unsigned char *data, CLR_RT_HeapBlock_EndPoint::Port port, CLR_RT_HeapBlock_EndPoint::Address addr, CLR_UINT32 found );
 
@@ -921,6 +1040,7 @@ public:
     static CLR_RT_Thread *GetThreadFromPid ( CLR_INT32 pid );
 
     static bool Monitor_Ping                            ( WP_Message *msg );
+    static bool Monitor_Authenticate                    ( WP_Message *msg );
     static bool Monitor_Reboot                          ( WP_Message *msg );
     static bool Monitor_TargetInfo                      ( WP_Message *msg );
     static bool Debugging_Execution_QueryCLRCapabilities( WP_Message *msg );
@@ -934,9 +1054,19 @@ public:
     static bool Monitor_FlashSectorMap                  ( WP_Message *msg );
     static bool Monitor_DeploymentMap                   ( WP_Message *msg );
     static bool Monitor_QueryConfiguration              ( WP_Message *msg );
-    static bool Monitor_UpdateConfiguration             ( WP_Message *msg );
     static bool Monitor_StorageOperation                ( WP_Message *msg );
+    static bool Monitor_ConfigurationInfo               ( WP_Message *msg );
+    static bool Monitor_ConfigurationOperation          ( WP_Message *msg );
                                              
+
+#if CONFIG_NF_FEATURE_HAS_MCUBOOT
+    // IFU (In-Field Update) command handlers — MCUboot targets only
+    static bool Monitor_ImageInfo                       ( WP_Message *msg );
+    static bool Monitor_ImageWrite                      ( WP_Message *msg );
+    static bool Monitor_ImageConfirm                    ( WP_Message *msg );
+    static bool Monitor_ImageErase                      ( WP_Message *msg );
+#endif // CONFIG_NF_FEATURE_HAS_MCUBOOT
+
     static bool Debugging_Execution_BasePtr             ( WP_Message *msg );
     static bool Debugging_Execution_ChangeConditions    ( WP_Message *msg );
 
@@ -968,6 +1098,9 @@ public:
                                              
     static bool Debugging_Stack_Info                    ( WP_Message *msg );
     static bool Debugging_Stack_SetIP                   ( WP_Message *msg );
+    static bool Debugging_Stack_GenericContext          ( WP_Message *msg );
+    static bool Debugging_Thread_CreateGeneric          ( WP_Message *msg );
+    static bool Debugging_Value_GetGenericStaticField   ( WP_Message *msg );
                                              
     static bool Debugging_Value_ResizeScratchPad        ( WP_Message *msg );
     static bool Debugging_Value_GetStack                ( WP_Message *msg );
@@ -978,6 +1111,8 @@ public:
     static bool Debugging_Value_SetBlock                ( WP_Message *msg );
     static bool Debugging_Value_SetArray                ( WP_Message *msg );
     static bool Debugging_Value_AllocateObject          ( WP_Message *msg );
+    static bool Debugging_Value_GenericContext          ( WP_Message *msg );
+    static bool Debugging_Value_AllocateGenericObject   ( WP_Message *msg );
     static bool Debugging_Value_AllocateString          ( WP_Message *msg );
     static bool Debugging_Value_AllocateArray           ( WP_Message *msg );
     static bool Debugging_Value_Assign                  ( WP_Message *msg );
@@ -998,8 +1133,8 @@ public:
 #if defined(NANOCLR_ENABLE_SOURCELEVELDEBUGGING)
     static bool Debugging_Info_SetJMC                   ( WP_Message *msg );
     
-    bool Debugging_Info_SetJMC_Type                     ( const CLR_RT_TypeDef_Index&   idx, bool fJMC );
-    bool Debugging_Info_SetJMC_Method                   ( const CLR_RT_MethodDef_Index& idx, bool fJMC );
+    bool Debugging_Info_SetJMC_Type                     ( const CLR_RT_TypeDef_Index&   index, bool fJMC );
+    bool Debugging_Info_SetJMC_Method                   ( const CLR_RT_MethodDef_Index& index, bool fJMC );
 #endif //#if defined(NANOCLR_ENABLE_SOURCELEVELDEBUGGING)
 
     static bool Profiling_Command                       ( WP_Message *msg );

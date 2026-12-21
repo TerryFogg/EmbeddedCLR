@@ -4,9 +4,9 @@
 //
 
 #include <esp32_idf.h>
-#include <WireProtocol_HAL_Interface.h>
-#include <WireProtocol_Message.h>
-#include <WireProtocol_ReceiverThread.h>
+
+#include "NativeIO.h"
+#include "WireProtocol_ReceiverThread.h"
 
 void WP_Message_Process();
 void WP_Message_PrepareReception();
@@ -26,5 +26,5 @@ void ReceiverThread(void const *argument)
 }
 void WP_Message_PrepareReception_Platform()
 {
-    // empty on purpose, nothing to configure
+    WireProtocolIO::Initialize();
 }

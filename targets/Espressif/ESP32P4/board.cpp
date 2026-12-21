@@ -120,7 +120,7 @@ void InitializeWireProtocol()
         UART_NUM_0,
         GPIO37,
         GPIO38,
-        921600,
+        115200,
         UART_DATA_8_BITS,
         UART_PARITY_DISABLE,
         UART_STOP_BITS_1,

@@ -102,7 +102,7 @@ HRESULT Library_NativeCalls_NativeWifi::GetScanResults___STATIC__SZARRAY_U1(CLR_
         FAULT_ON_NULL(stack.This())
         int numberOfRecords = WiFi::ScanToCache();
         CLR_RT_HeapBlock &top = stack.PushValueAndClear();
-        CLR_RT_HeapBlock_Array::CreateInstance(top, numberOfRecords, g_CLR_RT_WellKnownTypes.m_UInt8);
+        CLR_RT_HeapBlock_Array::CreateInstance(top, numberOfRecords, g_CLR_RT_WellKnownTypes.UInt8);
         CLR_RT_HeapBlock_Array *array = top.DereferenceArray();
         CLR_UINT8 *packedScanReport = array->GetFirstElement();
         WiFi::GetScanResults(packedScanReport, numberOfRecords);

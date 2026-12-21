@@ -35,7 +35,7 @@ HRESULT Library_corlib_native_System_Object::GetType___SystemType(CLR_RT_StackFr
     NANOCLR_HEADER();
 
     CLR_RT_TypeDescriptor desc{};
-    CLR_RT_ReflectionDef_Index idx;
+    CLR_RT_ReflectionDef_Index index;
     CLR_RT_HeapBlock &arg0 = stack.Arg0();
     CLR_RT_HeapBlock *pObj;
 
@@ -45,23 +45,63 @@ HRESULT Library_corlib_native_System_Object::GetType___SystemType(CLR_RT_StackFr
 
     if (pObj && arg0.DataType() == DATATYPE_REFLECTION)
     {
-        idx.m_kind = REFLECTION_TYPE;
-        idx.m_levels = 0;
-        idx.m_data.m_type.m_data = desc.m_handlerCls.m_data;
+        index.kind = REFLECTION_TYPE;
+        index.levels = 0;
+        index.data.type.data = desc.m_handlerCls.data;
     }
     else
     {
-        idx = desc.m_reflex;
+        index = desc.m_reflex;
+
+        if (arg0.DataType() == DATATYPE_OBJECT && pObj && pObj->DataType() == DATATYPE_SZARRAY &&
+            index.kind == REFLECTION_TYPE && index.levels > 0)
+        {
+            const CLR_RT_TypeSpec_Index *element = ((const CLR_RT_HeapBlock_Array *)pObj)->ElementTypeSpec();
+
+            if (element != nullptr)
+            {
+                index.kind = REFLECTION_TYPESPEC;
+                index.data.typeSpec = *element;
+            }
+        }
+
+        if (arg0.DataType() == DATATYPE_OBJECT && pObj &&
+            (pObj->DataType() == DATATYPE_CLASS || pObj->DataType() == DATATYPE_VALUETYPE) &&
+            pObj->IsAGenericInstance())
+        {
+            CLR_RT_TypeSpec_Instance owner{};
+
+            if (owner.InitializeFromIndex(pObj->ObjectGenericType()) && owner.levels == 0 &&
+                owner.genericTypeDef.data == desc.m_handlerCls.data)
+            {
+                index.kind = REFLECTION_TYPESPEC;
+                index.levels = 0;
+                index.data.typeSpec = pObj->ObjectGenericType();
+            }
+        }
+    }
+
+    if (arg0.DataType() == DATATYPE_OBJECT && pObj &&
+        (pObj->DataType() == DATATYPE_DELEGATE_HEAD || pObj->DataType() == DATATYPE_DELEGATELIST_HEAD))
+    {
+        const CLR_RT_HeapBlock_Delegate *carrier = CLR_RT_HeapBlock_Delegate::TypeCarrier(pObj);
+
+        if (carrier != nullptr && carrier->m_delegateTypeSpec.data != 0)
+        {
+            index.kind = REFLECTION_TYPESPEC;
+            index.levels = 0;
+            index.data.typeSpec = carrier->m_delegateTypeSpec;
+        }
     }
 
     {
         CLR_RT_HeapBlock &top = stack.PushValue();
         CLR_RT_HeapBlock *hbObj;
 
-        NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(top, g_CLR_RT_WellKnownTypes.m_TypeStatic));
+        NANOCLR_CHECK_HRESULT(g_CLR_RT_ExecutionEngine.NewObjectFromIndex(top, g_CLR_RT_WellKnownTypes.TypeStatic));
 
         hbObj = top.Dereference();
-        hbObj->SetReflection(idx);
+        hbObj->SetReflection(index);
     }
 
     NANOCLR_NOCLEANUP();

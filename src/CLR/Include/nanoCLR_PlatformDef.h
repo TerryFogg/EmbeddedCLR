@@ -19,6 +19,13 @@
 
 #define NANOCLR_MAX_ASSEMBLY_NAME 128
 
+// Defined when pointers are 64 bits wide (Win64, 64-bit POSIX hosts), whatever the OS or compiler.
+// Use this, not _WIN64 or __LP64__, for code whose layout or behaviour depends on the pointer size.
+#include <stdint.h>
+#if UINTPTR_MAX > 0xFFFFFFFFu
+#define NANOCLR_64BIT_POINTERS
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // FEATURES
 
@@ -86,8 +93,8 @@
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-// ARM & ESP32
-#if defined(PLATFORM_ARM) || defined(PLATFORM_ESP32)
+// ARM, ESP32 & POSIX host
+#if defined(PLATFORM_ARM) || defined(PLATFORM_ESP32) || defined(PLATFORM_POSIX_HOST)
 // #define NANOCLR_STRESS_GC
 // #define NANOCLR_GC_VERBOSE
 // #define NANOCLR_PROFILE_NEW
@@ -109,6 +116,7 @@
 #undef NANOCLR_TRACE_EXCEPTIONS
 #undef NANOCLR_TRACE_ERRORS
 #undef NANOCLR_TRACE_EARLYCOLLECTION
+#undef NANOCLR_TRACE_GENERICS
 #undef NANOCLR_VALIDATE_HEAP
 #undef NANOCLR_FILL_MEMORY_WITH_DIRTY_PATTERN
 #endif
@@ -153,34 +161,40 @@
 #define PROHIBIT_ALL_CONSTRUCTORS(cls)                                                                                 \
   private:                                                                                                             \
     cls();                                                                                                             \
-    cls(cls &);                                                                                                        \
-    cls &operator=(const cls &)
+    cls(const cls &) = delete;                                                                                         \
+    cls &operator=(const cls &) = delete
 
+// C26495 suppressed: these types live in zero-initialized static storage and are reset with memset
+// clang-format off
 #define PROHIBIT_COPY_CONSTRUCTORS(cls)                                                                                \
   public:                                                                                                              \
+    __pragma(warning(push))                                                                                            \
+    __pragma(warning(disable : 26495))                                                                                 \
     cls()                                                                                                              \
     {                                                                                                                  \
     }                                                                                                                  \
+    __pragma(warning(pop))                                                                                             \
                                                                                                                        \
   private:                                                                                                             \
-    cls(cls &);                                                                                                        \
-    cls &operator=(const cls &)
+    cls(const cls &) = delete;                                                                                         \
+    cls &operator=(const cls &) = delete
+// clang-format on
 
 #define PROHIBIT_COPY_CONSTRUCTORS2(cls)                                                                               \
   private:                                                                                                             \
-    cls(cls &);                                                                                                        \
-    cls &operator=(const cls &)
+    cls(const cls &) = delete;                                                                                         \
+    cls &operator=(const cls &) = delete
 
 #define LONGLONGCONSTANT(v)  (v##I64)
 #define ULONGLONGCONSTANT(v) (v##UI64)
 #endif
 
-#if defined(PLATFORM_ARM) | defined(PLATFORM_ESP32)
+#if defined(PLATFORM_ARM) || defined(PLATFORM_ESP32) || defined(PLATFORM_POSIX_HOST)
 #define PROHIBIT_ALL_CONSTRUCTORS(cls)                                                                                 \
   private:                                                                                                             \
     cls();                                                                                                             \
-    cls(cls &);                                                                                                        \
-    cls &operator=(const cls &)
+    cls(const cls &) = delete;                                                                                         \
+    cls &operator=(const cls &) = delete
 
 #define PROHIBIT_COPY_CONSTRUCTORS(cls)                                                                                \
   public:                                                                                                              \
@@ -189,16 +203,26 @@
     }                                                                                                                  \
                                                                                                                        \
   private:                                                                                                             \
-    cls(cls &);                                                                                                        \
-    cls &operator=(const cls &)
+    cls(const cls &) = delete;                                                                                         \
+    cls &operator=(const cls &) = delete
 
 #define PROHIBIT_COPY_CONSTRUCTORS2(cls)                                                                               \
   private:                                                                                                             \
-    cls(cls &);                                                                                                        \
-    cls &operator=(const cls &)
+    cls(const cls &) = delete;                                                                                         \
+    cls &operator=(const cls &) = delete
 
 #define LONGLONGCONSTANT(v)  (v##ll)
 #define ULONGLONGCONSTANT(v) (v##ull)
+#endif
+
+// Keeps a function out of line even under LTO. Use it for cold error/recovery paths that would
+// otherwise be inlined into every one of their call sites and bloat the image.
+#if defined(__GNUC__)
+#define NANOCLR_NOINLINE __attribute__((noinline))
+#elif defined(_MSC_VER)
+#define NANOCLR_NOINLINE __declspec(noinline)
+#else
+#define NANOCLR_NOINLINE
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

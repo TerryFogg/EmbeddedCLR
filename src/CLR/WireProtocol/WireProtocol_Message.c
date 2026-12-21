@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) .NET Foundation and Contributors
 // Portions Copyright (c) Microsoft Corporation.  All rights reserved.
 // See LICENSE file in the project root for full license information.
@@ -15,12 +15,19 @@
 // from nanoHAL_Time.h (TIME_CONVERSION__TO_SECONDS)
 #define TIME_CONVERSION__TO_SYSTICKS 10000000
 
+#if defined(VIRTUAL_DEVICE)
+// from nanoHAL_Time.h, which isn't included for the virtual device
+// (without this prototype C assumes an int return and truncates the 64-bit time)
+uint64_t HAL_Time_SysTicksToTime(uint64_t sysTicks);
+#endif
+
 static uint16_t _lastOutboundMessage = 0;
 static uint64_t _receiveExpiryTicks;
 static uint8_t _rxState;
 static uint8_t *_pos;
 static uint32_t _size;
 static WP_Message _inboundMessage;
+static volatile bool _resetRequested = false;
 
 #if defined(TRACE_MASK) && (TRACE_MASK & TRACE_VERBOSE) != 0
 // used WP_Message_Process() and methods it calls to avoid flooding TRACE
@@ -43,7 +50,8 @@ extern void debug_printf(const char *format, ...);
 //////////////////////////////////////////
 // helper functions
 
-bool CheckTimeout(uint64_t expiryTicks)
+// true while the expiry time has not been reached
+static bool HasTimeLeft(uint64_t expiryTicks)
 {
     uint64_t now = HAL_Time_SysTicksToTime(HAL_Time_CurrentSysTicks());
     return expiryTicks > now;
@@ -196,6 +204,11 @@ void WP_Message_PrepareReception()
     WP_Message_PrepareReception_Platform();
 }
 
+void WP_Message_ResetReception()
+{
+    _resetRequested = true;
+}
+
 void WP_Message_PrepareRequest(
     WP_Message *message,
     uint32_t cmd,
@@ -334,6 +347,11 @@ void WP_Message_Process()
 
     while (true)
     {
+        if (_resetRequested)
+        {
+            _resetRequested = false;
+            _rxState = ReceiveState_Initialize;
+        }
 
 #if !defined(VIRTUAL_DEVICE)
         ASSERT(_rxState >= ReceiveState_Idle && _rxState <= ReceiveState_CompletePayload);
@@ -356,9 +374,6 @@ void WP_Message_Process()
                 _rxState = ReceiveState_WaitingForHeader;
                 _pos = (uint8_t *)&_inboundMessage.m_header;
                 _size = sizeof(_inboundMessage.m_header);
-
-                // reset timeout to start receiving the header
-                SetReceiveExpiryTicks(c_HeaderTimeout);
                 break;
 
             case ReceiveState_WaitingForHeader:
@@ -373,21 +388,23 @@ void WP_Message_Process()
                 if (_size == len)
                 {
                     // no new bytes received...
-                    if (CheckTimeout(_receiveExpiryTicks))
-                    {
-                        // still waiting for header bytes
-                        break;
-                    }
-                    else
+                    // idle is not an error, the timeout only applies once the header has started to arrive
+                    if (len != sizeof(_inboundMessage.m_header) && !HasTimeLeft(_receiveExpiryTicks))
                     {
                         // timeout expired, something went wrong
                         TRACE0(TRACE_ERRORS, "RxError: Header InterCharacterTimeout exceeded\n");
 
                         RestartStateMachine();
-
-                        // exit the loop to allow other RTOS threads to run
-                        return;
                     }
+
+                    // exit the loop to allow other RTOS threads to run
+                    return;
+                }
+
+                if (len == sizeof(_inboundMessage.m_header))
+                {
+                    // first bytes of a header, start the timeout
+                    SetReceiveExpiryTicks(c_HeaderTimeout);
                 }
 
                 if (!SyncToMessageStart())
@@ -416,13 +433,20 @@ void WP_Message_Process()
                 // If the time between consecutive header bytes exceeds the timeout threshold then assume that
                 // the rest of the header is not coming. Reinitialize to sync with the next header.
 
-                if (CheckTimeout(_receiveExpiryTicks))
+                if (HasTimeLeft(_receiveExpiryTicks))
                 {
+                    len = _size;
+
                     WP_ReceiveBytes(&_pos, &_size);
 
                     if (_size == 0)
                     {
                         _rxState = ReceiveState_CompleteHeader;
+                    }
+                    else if (_size == len)
+                    {
+                        // nothing received, exit the loop to allow other RTOS threads to run
+                        return;
                     }
                 }
                 else
@@ -485,13 +509,20 @@ void WP_Message_Process()
                 // If the time between consecutive payload bytes exceeds the timeout threshold then assume that
                 // the rest of the payload is not coming. Reinitialize to sync with the next header.
 
-                if (CheckTimeout(_receiveExpiryTicks))
+                if (HasTimeLeft(_receiveExpiryTicks))
                 {
+                    len = _size;
+
                     WP_ReceiveBytes(&_pos, &_size);
 
                     if (_size == 0)
                     {
                         _rxState = ReceiveState_CompletePayload;
+                    }
+                    else if (_size == len)
+                    {
+                        // nothing received, exit the loop to allow other RTOS threads to run
+                        return;
                     }
                 }
                 else

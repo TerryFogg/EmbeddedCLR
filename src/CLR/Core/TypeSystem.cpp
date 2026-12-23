@@ -5932,7 +5932,7 @@ static const TypeIndexLookup c_TypeIndexLookup[] = {
     TIL("nanoFramework.UI",                         "Bitmap",                           Bitmap),
     TIL("nanoFramework.UI",                         "Font",                             Font),
     TIL("nanoFramework.UI",                         "TouchEvent",                       TouchEvent),
-    TIL("nanoFramework.UI   ",                      "TouchInput",                       TouchInput),
+    TIL("nanoFramework.UI",                         "TouchInput",                       TouchInput),
 
     TIL("System.Net.NetworkInformation",            "NetworkInterface",                 NetworkInterface),
     TIL("System.Net.NetworkInformation",            "Wireless80211Configuration",       Wireless80211Configuration),

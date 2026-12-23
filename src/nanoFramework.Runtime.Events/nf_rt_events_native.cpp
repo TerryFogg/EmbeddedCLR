@@ -26,7 +26,7 @@ static const CLR_RT_MethodHandler method_lookup[] =
 const CLR_RT_NativeAssemblyData g_CLR_AssemblyNative_nanoFramework_Runtime_Events =
 {
     "nanoFramework.Runtime.Events",
-    0xA900374D,
+    0x4B6FB73F,
     method_lookup,
     ARRAYSIZE(method_lookup)
 };

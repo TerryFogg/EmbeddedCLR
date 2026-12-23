@@ -31,6 +31,8 @@ typedef enum __nfpack EventCategory
     EventCategory_Touch = 120,
     EventCategory_Gesture = 130,
     EventCategory_OpenThread = 140,
+    EventCategory_EspNow = 150,
+    EventCategory_PicoPio = 160,
 } EventCategory;
 
 struct Library_nf_rt_events_native_nanoFramework_Runtime_Events_BaseEvent
@@ -89,7 +91,9 @@ struct Library_nf_rt_events_native_nanoFramework_Runtime_Events_GenericEvent
 {
     static const int FIELD__Category = 3;
     static const int FIELD__Data = 4;
-    static const int FIELD__Time = 5;
+    static const int FIELD__X = 5;
+    static const int FIELD__Y = 6;
+    static const int FIELD__Time = 7;
 
     //--//
 };

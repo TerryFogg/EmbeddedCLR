@@ -1594,5 +1594,14 @@ void GraphicsDriver::Screen_Flush(
     if (bitmap.m_bm.m_bitsPerPixel != CLR_GFX_BitmapDescription::c_NativeBpp)
         return;
 
-    g_DisplayDriver.BitBlt(srcX, srcY, width, height, bitmap.m_bm.m_width, screenX, screenY, bitmap.m_palBitmap.data);
+    g_DisplayDriver.BitBlt(
+        srcX,
+        srcY,
+        width,
+        height,
+        bitmap.m_bm.m_width,
+        bitmap.m_bm.m_height,
+        screenX,
+        screenY,
+        bitmap.m_palBitmap.data);
 }

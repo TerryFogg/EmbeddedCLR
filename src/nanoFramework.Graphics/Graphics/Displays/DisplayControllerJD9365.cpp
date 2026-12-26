@@ -310,7 +310,6 @@ static void *framebuffer[CONFIG_BSP_LCD_DPI_BUFFER_NUMS];
 // Default Portrait (Natural) orientation for the ESP32WIFI6
 DisplayOrientation CurrentOrientation = DisplayOrientation::DisplayOrientation_Portrait;
 static ppa_srm_rotation_angle_t currentRotation = PPA_SRM_ROTATION_ANGLE_0;
-static bool swap_xy = false;
 
 struct DisplayDriver g_DisplayDriver;
 extern DisplayInterface g_DisplayInterface;
@@ -461,7 +460,6 @@ bool DisplayDriver::ChangeOrientation(DisplayOrientation orientation)
             Attributes.Height = Attributes.LongerSide;
             Attributes.Width = Attributes.ShorterSide;
             currentRotation = PPA_SRM_ROTATION_ANGLE_0;
-            swap_xy = false;
             break;
 
         case DisplayOrientation::DisplayOrientation_Landscape:
@@ -469,7 +467,6 @@ bool DisplayDriver::ChangeOrientation(DisplayOrientation orientation)
             Attributes.Height = Attributes.ShorterSide;
             Attributes.Width = Attributes.LongerSide;
             currentRotation = PPA_SRM_ROTATION_ANGLE_90;
-            swap_xy = true;
             break;
 
         case DisplayOrientation::DisplayOrientation_Portrait180:
@@ -477,14 +474,12 @@ bool DisplayDriver::ChangeOrientation(DisplayOrientation orientation)
             Attributes.Height = Attributes.LongerSide;
             Attributes.Width = Attributes.ShorterSide;
             currentRotation = PPA_SRM_ROTATION_ANGLE_180;
-            swap_xy = false;
             break;
         case DisplayOrientation::DisplayOrientation_Landscape180:
             CurrentOrientation = DisplayOrientation::DisplayOrientation_Landscape180;
             Attributes.Height = Attributes.ShorterSide;
             Attributes.Width = Attributes.LongerSide;
             currentRotation = PPA_SRM_ROTATION_ANGLE_270;
-            swap_xy = true;
             break;
     }
     return true;
@@ -544,6 +539,7 @@ void DisplayDriver::BitBlt(
     int width,
     int height,
     int stride,
+    int sourceHeight,
     int screenX,
     int screenY,
     CLR_UINT32 data[])
@@ -570,25 +566,48 @@ void DisplayDriver::BitBlt(
             // But hardware DMA/cache may still be finishing writes invalidating cache lines releasing internal
             // resources
             //
+            int outputX = 0;
+            int outputY = 0;
+            switch (CurrentOrientation)
+            {
+                case DisplayOrientation::DisplayOrientation_Portrait:
+                    break;
+
+                case DisplayOrientation::DisplayOrientation_Landscape:
+                    outputX = screenY;
+                    outputY = Attributes.Width - screenX - width;
+                    break;
+
+                case DisplayOrientation::DisplayOrientation_Portrait180:
+                    outputX = Attributes.Width - screenX - width;
+                    outputY = Attributes.Height - screenY - height;
+                    break;
+
+                case DisplayOrientation::DisplayOrientation_Landscape180:
+                    outputX = Attributes.Height - screenY - height;
+                    outputY = screenX;
+                    break;
+            }
+
             ppa_srm_oper_config_t srm_config1 = {
                 .in =
                     {.buffer = data,
-                     .pic_w = (uint32_t)width,
-                     .pic_h = (uint32_t)height,
+                     .pic_w = (uint32_t)stride,
+                     .pic_h = (uint32_t)sourceHeight,
                      .block_w = (uint32_t)width,
                      .block_h = (uint32_t)height,
-                     .block_offset_x = 0,
-                     .block_offset_y = 0,
+                     .block_offset_x = (uint32_t)srcX,
+                     .block_offset_y = (uint32_t)srcY,
                      .srm_cm = PPA_SRM_COLOR_MODE_RGB565,
                      .yuv_range = PPA_COLOR_RANGE_FULL,
                      .yuv_std = PPA_COLOR_CONV_STD_RGB_YUV_BT601},
                 .out =
                     {.buffer = framebuffer[0],
-                     .buffer_size = 800 * 1280 * 2,
-                     .pic_w = (swap_xy ? (uint32_t)height : (uint32_t)width),
-                     .pic_h = (swap_xy ? (uint32_t)width : (uint32_t)height),
-                     .block_offset_x = 0,
-                     .block_offset_y = 0,
+                     .buffer_size = PANEL_SIZE_BYTES,
+                     .pic_w = LCD_X_SIZE,
+                     .pic_h = LCD_Y_SIZE,
+                     .block_offset_x = (uint32_t)outputX,
+                     .block_offset_y = (uint32_t)outputY,
                      .srm_cm = PPA_SRM_COLOR_MODE_RGB565,
                      .yuv_range = PPA_COLOR_RANGE_FULL,
                      .yuv_std = PPA_COLOR_CONV_STD_RGB_YUV_BT601},

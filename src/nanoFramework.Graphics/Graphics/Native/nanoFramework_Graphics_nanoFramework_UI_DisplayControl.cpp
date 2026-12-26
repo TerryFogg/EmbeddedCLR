@@ -98,6 +98,7 @@ HRESULT Library_nanoFramework_Graphics_nanoFramework_UI_DisplayControl::
             stack.Arg2().NumericByRef().u2, // width
             stack.Arg3().NumericByRef().u2, // height
             stack.Arg2().NumericByRef().u2, // stride
+            stack.Arg3().NumericByRef().u2, // sourceHeight
             stack.Arg0().NumericByRef().u2, // screenX
             stack.Arg1().NumericByRef().u2, // screenY
             writeData);

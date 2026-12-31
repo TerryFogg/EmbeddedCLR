@@ -448,11 +448,9 @@ struct CLR_GFX_Bitmap
 {
     static const int FIELD__m_bitmap = 1;
 
-    // These have to be kept in sync with the Microsft.SPOT.Bitmap.DT_ flags
+    // Text drawing flags.
     static const CLR_UINT32 c_DrawText_WordWrap = 0x00000001;
-    // Note - 0x00000002 is used for Alignment (look below)
     static const CLR_UINT32 c_DrawText_TruncateAtBottom = 0x00000004;
-    // Note - 0x00000008 is used for Trimming (look below)
     static const CLR_UINT32 c_DrawText_IgnoreHeight = 0x00000010;
 
     static const CLR_UINT32 c_DrawText_AlignmentLeft = 0x00000000;
@@ -467,11 +465,13 @@ struct CLR_GFX_Bitmap
     static const CLR_UINT32 c_DrawText_TrimmingUnused = 0x00000048;
     static const CLR_UINT32 c_DrawText_TrimmingMask = 0x00000048;
 
-    CLR_GFX_BitmapDescription m_bm; // Initialized by the caller!
+    CLR_GFX_BitmapDescription m_bm;
     PAL_GFX_Bitmap m_palBitmap;
 
     static HRESULT CreateInstance(CLR_RT_HeapBlock &ref, const CLR_GFX_BitmapDescription &bm);
+
     static HRESULT CreateInstance(CLR_RT_HeapBlock &ref, const CLR_UINT8 *data, CLR_UINT32 size, CLR_RT_Assembly *assm);
+
     static HRESULT CreateInstance(
         CLR_RT_HeapBlock &ref,
         const CLR_UINT8 *data,
@@ -479,14 +479,19 @@ struct CLR_GFX_Bitmap
         const CLR_UINT8 type);
 
     static HRESULT CreateInstanceJpeg(CLR_RT_HeapBlock &ref, const CLR_UINT8 *data, const CLR_UINT32 size);
+
     static HRESULT CreateInstanceGif(CLR_RT_HeapBlock &ref, const CLR_UINT8 *data, const CLR_UINT32 size);
+
     static HRESULT CreateInstanceBmp(CLR_RT_HeapBlock &ref, const CLR_UINT8 *data, const CLR_UINT32 size);
 
     static HRESULT GetInstanceFromManagedCSharpReference(const CLR_RT_HeapBlock &ref, CLR_GFX_Bitmap *&bitmap);
+
     static HRESULT DeleteInstance(CLR_RT_HeapBlock &ref);
 
     static CLR_UINT32 CreateInstanceJpegHelper(int x, int y, CLR_UINT32 flags, CLR_UINT16 &opacity, void *param);
+
     static CLR_UINT32 ConvertToNative1BppHelper(int x, int y, CLR_UINT32 flags, CLR_UINT16 &opacity, void *param);
+
     static CLR_UINT32 ConvertToNative16BppHelper(int x, int y, CLR_UINT32 flags, CLR_UINT16 &opacity, void *param);
 
     void Bitmap_Initialize();
@@ -494,29 +499,61 @@ struct CLR_GFX_Bitmap
     void SetClipping(GFX_Rect &rc);
 
     CLR_UINT32 GetPixel(int xPos, int yPos) const;
+
     void SetPixel(int xPos, int yPos, CLR_UINT32 color);
 
     void DrawLine(const GFX_Pen &pen, int x0, int y0, int x1, int y1);
+
     void DrawRectangle(const GFX_Pen &pen, const GFX_Brush &brush, const GFX_Rect &rectangle);
+
     void FillRectangle(const GFX_Brush &brush, const GFX_Rect &rectangle);
+
     void DrawRoundedRectangle(
         const GFX_Pen &pen,
         const GFX_Brush &brush,
         const GFX_Rect &rectangle,
         int radiusX,
         int radiusY);
+
     void DrawEllipse(const GFX_Pen &pen, const GFX_Brush &brush, int x, int y, int radiusX, int radiusY);
 
+    // ------------------------------------------------------------
+    // Radial gradient ellipse
+    // ------------------------------------------------------------
+
+    void DrawRadialGradientEllipse(
+        const GFX_Pen &pen,
+        int x,
+        int y,
+        int radiusX,
+        int radiusY,
+        CLR_UINT32 centerColor,
+        CLR_UINT32 edgeColor,
+        int gradientOffsetX,
+        int gradientOffsetY,
+        CLR_UINT16 opacity);
+
+    // ------------------------------------------------------------
+    // Images
+    // ------------------------------------------------------------
+
     void DrawImage(const GFX_Rect &dst, const CLR_GFX_Bitmap &bitmapSrc, const GFX_Rect &src, CLR_UINT16 opacity);
+
     void RotateImage(
         int angle,
         const GFX_Rect &dst,
         const CLR_GFX_Bitmap &bitmapSrc,
-        const GFX_Rect &src,
+        const GFX_Rect &srcRect,
         CLR_UINT16 opacity);
 
+    // ------------------------------------------------------------
+    // Text
+    // ------------------------------------------------------------
+
     void DrawChar(CLR_UINT16 c, CLR_GFX_Font &font, CLR_UINT32 color, int x, int y);
+
     void DrawText(LPCSTR str, CLR_GFX_Font &font, CLR_UINT32 color, int x, int y);
+
     static HRESULT DrawTextInRect(
         LPCSTR &szText,
         int &xRelStart,
@@ -531,14 +568,17 @@ struct CLR_GFX_Bitmap
         CLR_UINT32 dtFlags,
         CLR_UINT32 color,
         CLR_GFX_Font *font);
+
     void SetPixelsHelper(const GFX_Rect &rect, CLR_UINT32 config, GFX_SetPixelsCallback callback, void *param);
 
-    // Helper routine
+    // Bitmap access helpers.
     HRESULT GetBitmap(CLR_RT_HeapBlock *pThis, bool fForWrite, CLR_GFX_Bitmap *&bitmap);
+
     HRESULT GetBitmap(CLR_RT_StackFrame &stack, bool fForWrite, CLR_GFX_Bitmap *&bitmap);
 
   private:
     void Decompress(const CLR_UINT8 *data, CLR_UINT32 size);
+
     void ConvertToNative(const CLR_GFX_BitmapDescription *bmSrc, CLR_UINT32 *dataSrc);
 
     PROHIBIT_ALL_CONSTRUCTORS(CLR_GFX_Bitmap);
@@ -616,26 +656,34 @@ struct GraphicsDriver
   public:
     static int GetSize(CLR_INT32 width, CLR_INT32 height);
     static int GetWidthInWords(CLR_INT32 width);
+
     static int GetLongerSide();
     static int GetShorterSide();
     static int GetWidth();
     static int GetHeight();
     static int GetBitsPerPixel();
+
     static DisplayOrientation GetOrientation();
     static bool ChangeOrientation(DisplayOrientation newOrientation);
 
     static void Clear(const PAL_GFX_Bitmap &bitmap);
 
     static CLR_UINT32 GetPixel(const PAL_GFX_Bitmap &bitmap, int x, int y);
+
     static void SetPixel(const PAL_GFX_Bitmap &bitmap, int x, int y, CLR_UINT32 color);
+
     static void DrawLine(const PAL_GFX_Bitmap &bitmap, const GFX_Pen &pen, int x0, int y0, int x1, int y1);
+
     static void DrawLineRaw(const PAL_GFX_Bitmap &bitmap, const GFX_Pen &pen, int x0, int y0, int x1, int y1);
+
     static void DrawRectangle(
         const PAL_GFX_Bitmap &bitmap,
         const GFX_Pen &pen,
         const GFX_Brush &brush,
         const GFX_Rect &rectangle);
+
     static void FillRectangle(const PAL_GFX_Bitmap &bitmap, const GFX_Brush &brush, const GFX_Rect &rectangle);
+
     static void DrawRoundedRectangle(
         const PAL_GFX_Bitmap &bitmap,
         const GFX_Pen &pen,
@@ -643,6 +691,7 @@ struct GraphicsDriver
         const GFX_Rect &rectangle,
         int radiusX,
         int radiusY);
+
     static void DrawEllipse(
         const PAL_GFX_Bitmap &bitmap,
         const GFX_Pen &pen,
@@ -651,18 +700,42 @@ struct GraphicsDriver
         int y,
         int radiusX,
         int radiusY);
+
+    // ------------------------------------------------------------
+    // Radial gradient ellipse
+    // ------------------------------------------------------------
+
+    static void DrawRadialGradientEllipse(
+        const PAL_GFX_Bitmap &bitmap,
+        const GFX_Pen &pen,
+        int x,
+        int y,
+        int radiusX,
+        int radiusY,
+        CLR_UINT32 centerColor,
+        CLR_UINT32 edgeColor,
+        int gradientOffsetX,
+        int gradientOffsetY,
+        CLR_UINT16 opacity);
+
+    // ------------------------------------------------------------
+    // Images and pixel operations
+    // ------------------------------------------------------------
+
     static void DrawImage(
         const PAL_GFX_Bitmap &bitmapDst,
         const GFX_Rect &dst,
         const PAL_GFX_Bitmap &bitmapSrc,
         const GFX_Rect &src,
         CLR_UINT16 opacity);
+
     static void SetPixelsHelper(
         const PAL_GFX_Bitmap &bitmap,
         const GFX_Rect &rect,
         CLR_UINT32 config,
         GFX_SetPixelsCallback callback,
         void *param);
+
     static void RotateImage(
         CLR_INT16 degree,
         const PAL_GFX_Bitmap &dst,
@@ -681,57 +754,26 @@ struct GraphicsDriver
         CLR_UINT16 screenY);
 
   private:
-    static const CLR_UINT32 c_MaxSize = 2097152; // 2MB
+    static const CLR_UINT32 c_MaxSize = 2097152;
+
+    // ------------------------------------------------------------
+    // Native pixel operations
+    // ------------------------------------------------------------
+
     static CLR_UINT32 GetPixelNative(const PAL_GFX_Bitmap &bitmap, int x, int y);
+
     static void SetPixelNative(const PAL_GFX_Bitmap &bitmap, int x, int y, CLR_UINT32 color);
+
     static void SetThickPixel(const PAL_GFX_Bitmap &bitmap, int x, int y, GFX_Pen &pen);
 
+    // ------------------------------------------------------------
+    // Native line rendering
+    // ------------------------------------------------------------
+
     static void DrawLineNative(const PAL_GFX_Bitmap &bitmap, GFX_Pen &pen, int x0, int y0, int x1, int y1);
-    static void DrawRectangleNative(
-        const PAL_GFX_Bitmap &bitmap,
-        GFX_Pen &pen,
-        GFX_Brush &brush,
-        const GFX_Rect &rectangle);
-    static void FillRectangleNative(const PAL_GFX_Bitmap &bitmap, GFX_Brush &brush, const GFX_Rect &rectangle);
-    static void DrawRoundedRectangleNative(
-        const PAL_GFX_Bitmap &bitmap,
-        GFX_Pen &pen,
-        GFX_Brush &brush,
-        const GFX_Rect &rectangle,
-        int radiusX,
-        int radiusY);
-    static void DrawRoundedRectangleNative(
-        const PAL_GFX_Bitmap &bitmap,
-        GFX_Pen &pen,
-        const GFX_Rect &rectangle,
-        int radiusX,
-        int radiusY);
-    static void DrawEllipseNative(
-        const PAL_GFX_Bitmap &bitmap,
-        GFX_Pen &pen,
-        GFX_Brush &brush,
-        int x,
-        int y,
-        int radiusX,
-        int radiusY);
 
-    static CLR_UINT32 *ComputePosition(
-        const PAL_GFX_Bitmap &bitmap,
-        int xPos,
-        int yPos,
-        CLR_UINT32 &mask,
-        CLR_UINT32 &shift);
-
-    static bool IsPixelVisible(const GFX_Rect &clipping, int x, int y);
-    static bool ClipToVisible(
-        const PAL_GFX_Bitmap &target,
-        int &x,
-        int &y,
-        int &width,
-        int &height,
-        const PAL_GFX_Bitmap *pSrc,
-        int &xSrc,
-        int &ySrc);
+    // Flat-ended thick lines.
+    static void DrawThickLineFlatNative(const PAL_GFX_Bitmap &bitmap, GFX_Pen &pen, int x0, int y0, int x1, int y1);
 
     static void DrawBresLineNative(const PAL_GFX_Bitmap &bitmap, int x0, int y0, int x1, int y1, GFX_Pen &pen);
 
@@ -743,23 +785,107 @@ struct GraphicsDriver
         CLR_UINT32 color,
         CLR_UINT16 opacity);
 
+    // ------------------------------------------------------------
+    // Native rectangles
+    // ------------------------------------------------------------
+
+    static void DrawRectangleNative(
+        const PAL_GFX_Bitmap &bitmap,
+        GFX_Pen &pen,
+        GFX_Brush &brush,
+        const GFX_Rect &rectangle);
+
+    static void FillRectangleNative(const PAL_GFX_Bitmap &bitmap, GFX_Brush &brush, const GFX_Rect &rectangle);
+
+    static void DrawRoundedRectangleNative(
+        const PAL_GFX_Bitmap &bitmap,
+        GFX_Pen &pen,
+        GFX_Brush &brush,
+        const GFX_Rect &rectangle,
+        int radiusX,
+        int radiusY);
+
+    static void DrawRoundedRectangleNative(
+        const PAL_GFX_Bitmap &bitmap,
+        GFX_Pen &pen,
+        const GFX_Rect &rectangle,
+        int radiusX,
+        int radiusY);
+
+    // ------------------------------------------------------------
+    // Native ellipses
+    // ------------------------------------------------------------
+
+    static void DrawEllipseNative(
+        const PAL_GFX_Bitmap &bitmap,
+        GFX_Pen &pen,
+        GFX_Brush &brush,
+        int x,
+        int y,
+        int radiusX,
+        int radiusY);
+
+    static void DrawRadialGradientEllipseNative(
+        const PAL_GFX_Bitmap &bitmap,
+        GFX_Pen &pen,
+        int x,
+        int y,
+        int radiusX,
+        int radiusY,
+        CLR_UINT32 centerColor,
+        CLR_UINT32 edgeColor,
+        int gradientOffsetX,
+        int gradientOffsetY,
+        CLR_UINT16 opacity);
+
+    // ------------------------------------------------------------
+    // Clipping and framebuffer access
+    // ------------------------------------------------------------
+
+    static CLR_UINT32 *ComputePosition(
+        const PAL_GFX_Bitmap &bitmap,
+        int xPos,
+        int yPos,
+        CLR_UINT32 &mask,
+        CLR_UINT32 &shift);
+
+    static bool IsPixelVisible(const GFX_Rect &clipping, int x, int y);
+
+    static bool ClipToVisible(
+        const PAL_GFX_Bitmap &target,
+        int &x,
+        int &y,
+        int &width,
+        int &height,
+        const PAL_GFX_Bitmap *pSrc,
+        int &xSrc,
+        int &ySrc);
+
+    // ------------------------------------------------------------
+    // Colour conversion and interpolation
+    // ------------------------------------------------------------
+
     static CLR_UINT32 NativeColorInterpolate(CLR_UINT32 colorTo, CLR_UINT32 colorFrom, CLR_UINT16 scalar);
 
     __inline static CLR_UINT8 NativeColorRValue(CLR_UINT32 color)
     {
         return (color & 0xF800) >> 11;
     }
+
     __inline static CLR_UINT8 NativeColorGValue(CLR_UINT32 color)
     {
         return (color & 0x07E0) >> 5;
     }
+
     __inline static CLR_UINT8 NativeColorBValue(CLR_UINT32 color)
     {
         return color & 0x1F;
     }
+
     __inline static CLR_UINT32 NativeColorFromRGB(CLR_UINT8 r, CLR_UINT8 g, CLR_UINT8 b)
     {
         ASSERT((b <= 0x1F) && (g <= 0x3F) && (r <= 0x1F));
+
         return (r << 11) | (g << 5) | b;
     }
 
@@ -767,14 +893,17 @@ struct GraphicsDriver
     {
         return (color & 0xFF0000) >> 16;
     }
+
     __inline static CLR_UINT8 ColorGValue(CLR_UINT32 color)
     {
         return (color & 0x00FF00) >> 8;
     }
+
     __inline static CLR_UINT8 ColorBValue(CLR_UINT32 color)
     {
         return color & 0x0000FF;
     }
+
     __inline static CLR_UINT32 ColorFromRGB(CLR_UINT8 r, CLR_UINT8 g, CLR_UINT8 b)
     {
         return (r << 16) | (g << 8) | b;
@@ -783,17 +912,31 @@ struct GraphicsDriver
     __inline static CLR_UINT32 ConvertNativeToARGB(CLR_UINT32 nativeColor)
     {
         int r = NativeColorRValue(nativeColor) << 3;
+
         if ((r & 0x8) != 0)
-            r |= 0x7; // Copy LSB
+        {
+            r |= 0x7;
+        }
+
         int g = NativeColorGValue(nativeColor) << 2;
+
         if ((g & 0x4) != 0)
-            g |= 0x3; // Copy LSB
+        {
+            g |= 0x3;
+        }
+
         int b = NativeColorBValue(nativeColor) << 3;
+
         if ((b & 0x8) != 0)
-            b |= 0x7; // Copy LSB
+        {
+            b |= 0x7;
+        }
+
         CLR_UINT32 opaque = 0xff000000;
+
         return ColorFromRGB(r, g, b) | opaque;
     }
+
     __inline static CLR_UINT32 ConvertColorToNative(CLR_UINT32 color)
     {
         return NativeColorFromRGB(ColorRValue(color) >> 3, ColorGValue(color) >> 2, ColorBValue(color) >> 3);
@@ -802,23 +945,35 @@ struct GraphicsDriver
     __inline static GFX_Pen ConvertPenToNative(const GFX_Pen &pen)
     {
         GFX_Pen nativePen;
+
         nativePen.thickness = pen.thickness;
         nativePen.color = ConvertColorToNative(pen.color);
+
         return nativePen;
     }
 
     __inline static GFX_Brush ConvertBrushToNative(const GFX_Brush &brush)
     {
         GFX_Brush nativeBrush;
+
         nativeBrush.gradientStartX = brush.gradientStartX;
         nativeBrush.gradientStartY = brush.gradientStartY;
+
         nativeBrush.gradientStartColor = ConvertColorToNative(brush.gradientStartColor);
+
         nativeBrush.gradientEndX = brush.gradientEndX;
         nativeBrush.gradientEndY = brush.gradientEndY;
+
         nativeBrush.gradientEndColor = ConvertColorToNative(brush.gradientEndColor);
+
         nativeBrush.opacity = brush.opacity;
+
         return nativeBrush;
     }
+
+    // ------------------------------------------------------------
+    // Ellipse algorithms and callbacks
+    // ------------------------------------------------------------
 
     typedef void (*EllipseCallback)(const PAL_GFX_Bitmap &, int, int, void *);
 
@@ -830,8 +985,14 @@ struct GraphicsDriver
         EllipseCallback ellipseCallback);
 
     static void Draw4PointsEllipse(const PAL_GFX_Bitmap &bitmap, int offsetX, int offsetY, void *params);
+
+    // Linear gradient ellipse callback.
+    static void GradientFill4PointsEllipse(const PAL_GFX_Bitmap &bitmap, int offsetX, int offsetY, void *params);
+
     static void Draw4PointsRoundedRect(const PAL_GFX_Bitmap &bitmap, int offsetX, int offsetY, void *params);
+
     static void Fill4PointLinesRoundedRect(const PAL_GFX_Bitmap &bitmap, int offsetX, int offsetY, void *params);
+
     static void GradientFill4PointLinesRoundedRect(
         const PAL_GFX_Bitmap &bitmap,
         int offsetX,

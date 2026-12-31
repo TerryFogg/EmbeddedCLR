@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright (c) .NET Foundation and Contributors
 // Portions Copyright (c) Microsoft Corporation.  All rights reserved.
 // See LICENSE file in the project root for full license information.
@@ -135,6 +135,39 @@ void GraphicsDriver::DrawEllipse(
     DrawEllipseNative(bitmap, nativePen, nativeBrush, x, y, radiusX, radiusY);
 }
 
+void GraphicsDriver::DrawRadialGradientEllipse(
+    const PAL_GFX_Bitmap &bitmap,
+    const GFX_Pen &pen,
+    int x,
+    int y,
+    int radiusX,
+    int radiusY,
+    CLR_UINT32 centerColor,
+    CLR_UINT32 edgeColor,
+    int gradientOffsetX,
+    int gradientOffsetY,
+    CLR_UINT16 opacity)
+{
+    GFX_Pen nativePen = ConvertPenToNative(pen);
+
+    CLR_UINT32 nativeCenterColor = ConvertColorToNative(centerColor);
+
+    CLR_UINT32 nativeEdgeColor = ConvertColorToNative(edgeColor);
+
+    DrawRadialGradientEllipseNative(
+        bitmap,
+        nativePen,
+        x,
+        y,
+        radiusX,
+        radiusY,
+        nativeCenterColor,
+        nativeEdgeColor,
+        gradientOffsetX,
+        gradientOffsetY,
+        opacity);
+}
+
 void GraphicsDriver::Clear(const PAL_GFX_Bitmap &bitmap)
 {
     memset(bitmap.data, 0, GetSize(bitmap.width, bitmap.height));
@@ -208,18 +241,195 @@ void GraphicsDriver::SetThickPixel(const PAL_GFX_Bitmap &bitmap, int x, int y, G
 void GraphicsDriver::DrawLineRaw(const PAL_GFX_Bitmap &bitmap, const GFX_Pen &pen, int x0, int y0, int x1, int y1)
 {
     GFX_Pen nativePen = ConvertPenToNative(pen);
-    //  nativePen.color = g_DisplayDriver.ConvertColor(nativePen.color);
 
-    // TODO: thickness
-    // thickness value is ignore -- we always assume it's 1 pixel, for now
-    DrawBresLineNative(bitmap, x0, y0, x1, y1, nativePen);
+    DrawLineNative(bitmap, nativePen, x0, y0, x1, y1);
 }
 
 void GraphicsDriver::DrawLineNative(const PAL_GFX_Bitmap &bitmap, GFX_Pen &pen, int x0, int y0, int x1, int y1)
 {
-    // TODO: thickness
-    // thickness value is ignore -- we always assume it's 1 pixel, for now
-    DrawBresLineNative(bitmap, x0, y0, x1, y1, pen);
+    if (pen.thickness <= 0)
+    {
+        return;
+    }
+
+    if (pen.thickness == 1)
+    {
+        DrawBresLineNative(bitmap, x0, y0, x1, y1, pen);
+    }
+    else
+    {
+        DrawThickLineFlatNative(bitmap, pen, x0, y0, x1, y1);
+    }
+}
+
+void GraphicsDriver::DrawThickLineFlatNative(const PAL_GFX_Bitmap &bitmap, GFX_Pen &pen, int x0, int y0, int x1, int y1)
+{
+    const int thickness = pen.thickness;
+
+    if (thickness <= 0)
+    {
+        return;
+    }
+
+    if (thickness == 1)
+    {
+        DrawBresLineNative(bitmap, x0, y0, x1, y1, pen);
+        return;
+    }
+
+    const float dx = (float)x1 - x0;
+    const float dy = (float)y1 - y0;
+
+    const float length = sqrtf(dx * dx + dy * dy);
+
+    // Handle zero-length thick lines.
+    if (length <= 0.0)
+    {
+        int half = thickness / 2;
+
+        for (int y = y0 - half; y < y0 - half + thickness; y++)
+        {
+            DrawScanlineNative(
+                bitmap,
+                x0 - half,
+                x0 - half + thickness - 1,
+                y,
+                pen.color,
+                PAL_GFX_Bitmap::c_OpacityOpaque);
+        }
+
+        return;
+    }
+
+    // Calculate perpendicular offset.
+    const float halfWidth = thickness / 2.0;
+
+    const float offsetX = -dy * halfWidth / length;
+    const float offsetY = dx * halfWidth / length;
+
+    // Four corners of the thick-line rectangle.
+    float px[4];
+    float py[4];
+
+    px[0] = x0 + offsetX;
+    py[0] = y0 + offsetY;
+
+    px[1] = x1 + offsetX;
+    py[1] = y1 + offsetY;
+
+    px[2] = x1 - offsetX;
+    py[2] = y1 - offsetY;
+
+    px[3] = x0 - offsetX;
+    py[3] = y0 - offsetY;
+
+    // Determine vertical bounds.
+    float minY = py[0];
+    float maxY = py[0];
+
+    for (int i = 1; i < 4; i++)
+    {
+        if (py[i] < minY)
+        {
+            minY = py[i];
+        }
+
+        if (py[i] > maxY)
+        {
+            maxY = py[i];
+        }
+    }
+
+    int yStart = (int)floor(minY);
+    int yEnd = (int)ceil(maxY);
+
+    // Clip vertically.
+    if (yStart < bitmap.clipping.top)
+    {
+        yStart = bitmap.clipping.top;
+    }
+
+    if (yEnd >= bitmap.clipping.bottom)
+    {
+        yEnd = bitmap.clipping.bottom - 1;
+    }
+
+    if (yStart > yEnd)
+    {
+        return;
+    }
+
+    // Rasterise the rectangle using horizontal scanlines.
+    for (int y = yStart; y <= yEnd; y++)
+    {
+        const float scanY = y + 0.5;
+
+        float intersections[4];
+        int count = 0;
+
+        for (int i = 0; i < 4; i++)
+        {
+            const int next = (i + 1) & 3;
+
+            const float edgeY0 = py[i];
+            const float edgeY1 = py[next];
+
+            if (edgeY0 == edgeY1)
+            {
+                continue;
+            }
+
+            const float edgeMinY = edgeY0 < edgeY1 ? edgeY0 : edgeY1;
+
+            const float edgeMaxY = edgeY0 > edgeY1 ? edgeY0 : edgeY1;
+
+            // Half-open edge interval.
+            if (scanY < edgeMinY || scanY >= edgeMaxY)
+            {
+                continue;
+            }
+
+            const float edgeX0 = px[i];
+            const float edgeX1 = px[next];
+
+            const float t = (scanY - edgeY0) / (edgeY1 - edgeY0);
+
+            intersections[count++] = edgeX0 + t * (edgeX1 - edgeX0);
+        }
+
+        if (count < 2)
+        {
+            continue;
+        }
+
+        // Find leftmost and rightmost intersections.
+        float left = intersections[0];
+        float right = intersections[0];
+
+        for (int i = 1; i < count; i++)
+        {
+            if (intersections[i] < left)
+            {
+                left = intersections[i];
+            }
+
+            if (intersections[i] > right)
+            {
+                right = intersections[i];
+            }
+        }
+
+        // Convert to pixel-centre coverage.
+        int xStart = (int)ceil(left - 0.5);
+        int xEnd = (int)floor(right - 0.5);
+
+        if (xStart > xEnd)
+        {
+            continue;
+        }
+
+        DrawScanlineNative(bitmap, xStart, xEnd, y, pen.color, PAL_GFX_Bitmap::c_OpacityOpaque);
+    }
 }
 
 void GraphicsDriver::DrawRectangleNative(
@@ -679,6 +889,228 @@ void GraphicsDriver::DrawEllipseNative(
     params.brush = nullptr;
 
     EllipseAlgorithm(bitmap, radiusX, radiusY, &params, &Draw4PointsEllipse);
+}
+
+void GraphicsDriver::DrawRadialGradientEllipseNative(
+    const PAL_GFX_Bitmap &bitmap,
+    GFX_Pen &pen,
+    int x,
+    int y,
+    int radiusX,
+    int radiusY,
+    CLR_UINT32 centerColor,
+    CLR_UINT32 edgeColor,
+    int gradientOffsetX,
+    int gradientOffsetY,
+    CLR_UINT16 opacity)
+{
+    if (radiusX <= 0 || radiusY <= 0)
+    {
+        return;
+    }
+
+    if (opacity > PAL_GFX_Bitmap::c_OpacityOpaque)
+    {
+        opacity = PAL_GFX_Bitmap::c_OpacityOpaque;
+    }
+
+    // --------------------------------------------------------
+    // Gradient centre.
+    // --------------------------------------------------------
+
+    const int gradientX = x + gradientOffsetX;
+    const int gradientY = y + gradientOffsetY;
+
+    // --------------------------------------------------------
+    // Calculate vertical clipping bounds.
+    // --------------------------------------------------------
+
+    int top = y - radiusY;
+    int bottom = y + radiusY;
+
+    if (top < bitmap.clipping.top)
+    {
+        top = bitmap.clipping.top;
+    }
+
+    if (bottom >= bitmap.clipping.bottom)
+    {
+        bottom = bitmap.clipping.bottom - 1;
+    }
+
+    // --------------------------------------------------------
+    // Draw fill.
+    // --------------------------------------------------------
+
+    if (opacity != PAL_GFX_Bitmap::c_OpacityTransparent && top <= bottom)
+    {
+        // ----------------------------------------------------
+        // Precalculate inverse squared radii.
+        //
+        // Use float rather than double to utilise the
+        // ESP32-P4 single-precision FPU.
+        // ----------------------------------------------------
+
+        const float invRadiusX2 = 1.0f / ((float)radiusX * radiusX);
+
+        const float invRadiusY2 = 1.0f / ((float)radiusY * radiusY);
+
+        // ----------------------------------------------------
+        // Precalculate RGB565 gradient colours.
+        //
+        // Scalar range: 0..256
+        // 0   = centre colour
+        // 256 = edge colour
+        // ----------------------------------------------------
+
+        CLR_UINT16 gradientColors[257];
+
+        for (int i = 0; i <= 256; i++)
+        {
+            gradientColors[i] = (CLR_UINT16)NativeColorInterpolate(edgeColor, centerColor, (CLR_UINT16)i);
+        }
+
+        // ----------------------------------------------------
+        // Framebuffer stride.
+        // ----------------------------------------------------
+
+        const int stride = GetWidthInWords(bitmap.width) * 2;
+
+        CLR_UINT16 *framebuffer = (CLR_UINT16 *)bitmap.data;
+
+        const bool opaque = opacity == PAL_GFX_Bitmap::c_OpacityOpaque;
+
+        // ----------------------------------------------------
+        // Process each visible scanline.
+        // ----------------------------------------------------
+
+        for (int py = top; py <= bottom; py++)
+        {
+            // ------------------------------------------------
+            // Calculate ellipse horizontal extent.
+            // ------------------------------------------------
+
+            const float dy = (float)(py - y);
+
+            const float ellipseY = dy * dy * invRadiusY2;
+
+            float remaining = 1.0f - ellipseY;
+
+            if (remaining < 0.0f)
+            {
+                continue;
+            }
+
+            if (remaining > 1.0f)
+            {
+                remaining = 1.0f;
+            }
+
+            // One square root per scanline.
+            const int extent = (int)((float)radiusX * sqrtf(remaining));
+
+            int left = x - extent;
+            int right = x + extent;
+
+            // ------------------------------------------------
+            // Clip horizontal span.
+            // ------------------------------------------------
+
+            if (left < bitmap.clipping.left)
+            {
+                left = bitmap.clipping.left;
+            }
+
+            if (right >= bitmap.clipping.right)
+            {
+                right = bitmap.clipping.right - 1;
+            }
+
+            if (left > right)
+            {
+                continue;
+            }
+
+            // ------------------------------------------------
+            // Gradient vertical distance.
+            // ------------------------------------------------
+
+            const float gy = (float)(py - gradientY);
+
+            const float gradientYDistance = gy * gy * invRadiusY2;
+
+            // ------------------------------------------------
+            // Locate first framebuffer pixel.
+            // ------------------------------------------------
+
+            CLR_UINT16 *curPixel = framebuffer + (stride * py) + left;
+
+            // ------------------------------------------------
+            // Process pixels within the ellipse.
+            // ------------------------------------------------
+
+            for (int px = left; px <= right; px++)
+            {
+                const float gx = (float)(px - gradientX);
+
+                float distance = gx * gx * invRadiusX2 + gradientYDistance;
+
+                // --------------------------------------------
+                // Clamp interpolation distance.
+                // --------------------------------------------
+
+                if (distance > 1.0f)
+                {
+                    distance = 1.0f;
+                }
+
+                if (distance < 0.0f)
+                {
+                    distance = 0.0f;
+                }
+
+                // --------------------------------------------
+                // Convert distance to 0..256.
+                // --------------------------------------------
+
+                const CLR_UINT16 scalar = (CLR_UINT16)(distance * 256.0f);
+
+                // --------------------------------------------
+                // Lookup precomputed RGB565 colour.
+                // --------------------------------------------
+
+                const CLR_UINT16 color = gradientColors[scalar];
+
+                // --------------------------------------------
+                // Write directly to framebuffer.
+                // --------------------------------------------
+
+                if (opaque)
+                {
+                    *curPixel = color;
+                }
+                else
+                {
+                    *curPixel = (CLR_UINT16)NativeColorInterpolate(color, *curPixel, opacity);
+                }
+
+                curPixel++;
+            }
+        }
+    }
+
+    // --------------------------------------------------------
+    // Draw ellipse outline after filling.
+    // --------------------------------------------------------
+
+    if (pen.thickness > 0)
+    {
+        GFX_Brush transparentBrush;
+
+        transparentBrush.opacity = PAL_GFX_Bitmap::c_OpacityTransparent;
+
+        DrawEllipseNative(bitmap, pen, transparentBrush, x, y, radiusX, radiusY);
+    }
 }
 
 void GraphicsDriver::Draw4PointsEllipse(const PAL_GFX_Bitmap &bitmap, int offsetX, int offsetY, void *params)
@@ -1340,34 +1772,54 @@ void GraphicsDriver::DrawScanlineNative(
     CLR_UINT32 color,
     CLR_UINT16 opacity)
 {
-    // Check clipping
-    if ((y < bitmap.clipping.top) || (y >= bitmap.clipping.bottom))
+    // Reject vertically clipped scanlines.
+    if (y < bitmap.clipping.top || y >= bitmap.clipping.bottom)
     {
         return;
     }
 
+    // Reject spans completely outside horizontal clipping.
+    if (x2 < bitmap.clipping.left || x1 >= bitmap.clipping.right)
+    {
+        return;
+    }
+
+    // Clip horizontal boundaries.
     if (x1 < bitmap.clipping.left)
+    {
         x1 = bitmap.clipping.left;
+    }
 
     if (x2 >= bitmap.clipping.right)
+    {
         x2 = bitmap.clipping.right - 1;
+    }
 
+    // Reject empty or reversed spans.
+    if (x1 > x2)
+    {
+        return;
+    }
+
+    // Calculate framebuffer position.
     int stride = GetWidthInWords(bitmap.width) * 2;
 
     CLR_UINT16 *curPixel = ((CLR_UINT16 *)bitmap.data) + (stride * y) + x1;
 
+    // Opaque fill.
     if (opacity == PAL_GFX_Bitmap::c_OpacityOpaque)
     {
         for (int x = x1; x <= x2; x++, curPixel++)
         {
-            *curPixel = color;
+            *curPixel = (CLR_UINT16)color;
         }
     }
-    else
+    else if (opacity != PAL_GFX_Bitmap::c_OpacityTransparent)
     {
+        // Translucent fill.
         for (int x = x1; x <= x2; x++, curPixel++)
         {
-            *curPixel = g_GraphicsDriver.NativeColorInterpolate(color, *curPixel, opacity);
+            *curPixel = (CLR_UINT16)NativeColorInterpolate(color, *curPixel, opacity);
         }
     }
 }

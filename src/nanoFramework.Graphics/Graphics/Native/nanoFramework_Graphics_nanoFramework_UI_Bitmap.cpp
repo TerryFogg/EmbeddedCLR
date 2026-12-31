@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright (c) .NET Foundation and Contributors
 // Portions Copyright (c) Microsoft Corporation.  All rights reserved.
 // See LICENSE file in the project root for full license information.
@@ -371,6 +371,93 @@ HRESULT Library_nanoFramework_Graphics_nanoFramework_UI_Bitmap::
 }
 
 HRESULT Library_nanoFramework_Graphics_nanoFramework_UI_Bitmap::
+    DrawRadialGradientEllipse___VOID__U4__I4__I4__I4__I4__I4__U4__U4__I4__I4__U2(CLR_RT_StackFrame &stack)
+{
+    NANOCLR_HEADER();
+
+    CLR_RT_HeapBlock *pArgs;
+    CLR_GFX_Bitmap *bitmap;
+
+    GFX_Pen pen;
+
+    int x;
+    int y;
+    int radiusX;
+    int radiusY;
+
+    CLR_UINT32 centerColor;
+    CLR_UINT32 edgeColor;
+
+    int gradientOffsetX;
+    int gradientOffsetY;
+
+    CLR_UINT16 opacity;
+
+    // ------------------------------------------------------------
+    // Retrieve the bitmap.
+    // ------------------------------------------------------------
+
+    NANOCLR_CHECK_HRESULT(GetBitmap(stack, true, bitmap));
+
+    pArgs = &(stack.Arg1());
+
+    // ------------------------------------------------------------
+    // Read the outline pen.
+    // ------------------------------------------------------------
+
+    pen.color = pArgs[0].NumericByRef().u4;
+    pen.thickness = pArgs[1].NumericByRef().s4;
+
+    // ------------------------------------------------------------
+    // Read ellipse geometry.
+    // ------------------------------------------------------------
+
+    x = pArgs[2].NumericByRef().s4;
+    y = pArgs[3].NumericByRef().s4;
+
+    radiusX = pArgs[4].NumericByRef().s4;
+    radiusY = pArgs[5].NumericByRef().s4;
+
+    // ------------------------------------------------------------
+    // Read radial gradient colours.
+    // ------------------------------------------------------------
+
+    centerColor = pArgs[6].NumericByRef().u4;
+    edgeColor = pArgs[7].NumericByRef().u4;
+
+    // ------------------------------------------------------------
+    // Read gradient centre offsets.
+    // ------------------------------------------------------------
+
+    gradientOffsetX = pArgs[8].NumericByRef().s4;
+    gradientOffsetY = pArgs[9].NumericByRef().s4;
+
+    // ------------------------------------------------------------
+    // Read opacity.
+    // ------------------------------------------------------------
+
+    opacity = pArgs[10].NumericByRef().u2;
+
+    // ------------------------------------------------------------
+    // Forward to the bitmap implementation.
+    // ------------------------------------------------------------
+
+    bitmap->DrawRadialGradientEllipse(
+        pen,
+        x,
+        y,
+        radiusX,
+        radiusY,
+        centerColor,
+        edgeColor,
+        gradientOffsetX,
+        gradientOffsetY,
+        opacity);
+
+    NANOCLR_NOCLEANUP();
+}
+
+HRESULT Library_nanoFramework_Graphics_nanoFramework_UI_Bitmap::
     DrawImage___VOID__I4__I4__nanoFrameworkUIBitmap__I4__I4__I4__I4__U2(CLR_RT_StackFrame &stack)
 {
     NANOCLR_HEADER();
@@ -700,6 +787,7 @@ HRESULT Library_nanoFramework_Graphics_nanoFramework_UI_Bitmap::
 
     NANOCLR_NOCLEANUP();
 }
+
 
 HRESULT Library_nanoFramework_Graphics_nanoFramework_UI_Bitmap::
     DrawRectangle___VOID__U4__I4__I4__I4__I4__I4__I4__I4__U4__I4__I4__U4__I4__I4__U2(CLR_RT_StackFrame &stack)

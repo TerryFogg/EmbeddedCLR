@@ -327,9 +327,9 @@ IRAM_ATTR static bool test_notify_refresh_ready(
     esp_lcd_dpi_panel_event_data_t *edata,
     void *user_ctx)
 {
-    refresh_finish = (SemaphoreHandle_t)user_ctx;
+    SemaphoreHandle_t semaphore = (SemaphoreHandle_t)user_ctx;
     BaseType_t need_yield = pdFALSE;
-    xSemaphoreGiveFromISR(refresh_finish, &need_yield);
+    xSemaphoreGiveFromISR(semaphore, &need_yield);
     return (need_yield == pdTRUE);
 }
 
@@ -627,7 +627,9 @@ void DisplayDriver::BitBlt(
             break;
     }
 
-    xSemaphoreTake(refresh_finish, portMAX_DELAY);
+    //xSemaphoreTake(refresh_finish, portMAX_DELAY);
+
+
 }
 
 CLR_UINT32 DisplayDriver::PixelsPerWord()

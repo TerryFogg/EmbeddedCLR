@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright (c) .NET Foundation and Contributors
 // Portions Copyright (c) Microsoft Corporation.  All rights reserved.
 // See LICENSE file in the project root for full license information.
@@ -516,6 +516,32 @@ void CLR_GFX_Bitmap::SetPixel(int xPos, int yPos, CLR_UINT32 color)
 void CLR_GFX_Bitmap::DrawEllipse(const GFX_Pen &pen, const GFX_Brush &brush, int x, int y, int radiusX, int radiusY)
 {
     GraphicsDriver::DrawEllipse(m_palBitmap, pen, brush, x, y, radiusX, radiusY);
+}
+
+void CLR_GFX_Bitmap::DrawRadialGradientEllipse(
+    const GFX_Pen &pen,
+    int x,
+    int y,
+    int radiusX,
+    int radiusY,
+    CLR_UINT32 centerColor,
+    CLR_UINT32 edgeColor,
+    int gradientOffsetX,
+    int gradientOffsetY,
+    CLR_UINT16 opacity)
+{
+    GraphicsDriver::DrawRadialGradientEllipse(
+        m_palBitmap,
+        pen,
+        x,
+        y,
+        radiusX,
+        radiusY,
+        centerColor,
+        edgeColor,
+        gradientOffsetX,
+        gradientOffsetY,
+        opacity);
 }
 
 void CLR_GFX_Bitmap::DrawImage(

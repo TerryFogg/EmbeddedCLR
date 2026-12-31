@@ -626,10 +626,6 @@ void DisplayDriver::BitBlt(
             ppa_do_scale_rotate_mirror(ppa_srm_client_handle, &srm_config1);
             break;
     }
-
-    //xSemaphoreTake(refresh_finish, portMAX_DELAY);
-
-
 }
 
 CLR_UINT32 DisplayDriver::PixelsPerWord()
